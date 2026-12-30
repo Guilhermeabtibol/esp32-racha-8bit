@@ -14,7 +14,13 @@ Simulador de vida para o celular: cada toque em **+1 ano** é um ano da sua vida
 - **Bens:** sair de casa, escolher onde morar, veículos (com troca usando o atual como entrada) e imóveis.
 - **Fazer:** academia, biblioteca, médico, balada, app de namoro, viagens, loteria, cassino, autoescola...
 - **Morte e gerações:** obituário, cemitério e opção de continuar a família como um dos filhos, com herança.
-- **Temas:** 8-Bit, Padrão e Minimalista, cada um com modo claro e escuro.
+- **Personalidade:** 2–3 traços por vida (herdáveis), dieta, sono, plano de saúde, vícios com reabilitação e redes sociais (seguidores, publis, cancelamento).
+- **Sociedade:** pequenos crimes, processo, prisão e condicional; carreira política de vereador a presidente.
+- **Família:** filhos com vida própria (escola, faculdade, profissão, casamento, netos) e árvore genealógica das gerações.
+- **Finanças:** score, cartão, empréstimo, financiamento de veículos e imóveis, nome sujo; mudar de cidade ou de país.
+- **Jogo:** desafios por vida com selos, prova com perguntas reais, entrevista de emprego e negociação de salário.
+- **Interface:** painel com dinheiro, renda por mês e tempo automático (1x/2x/4x), cartão de perfil, sub-abas.
+- **Temas:** Petróleo (padrão), Padrão, 8-Bit e Minimalista, cada um com modo claro e escuro.
 
 ## Rodar localmente
 
@@ -34,6 +40,7 @@ Render **Static Site** (gratuito), publish directory `public`. Configuração em
 
 - `public/data.js`: nomes, cidades, cursos, empregos, bens, doenças e eventos.
 - `public/app.js`: motor do jogo (o ano passa, ações, morte, herança) e telas.
+- `public/modulos/`: sistemas plugados no motor por ganchos (personalidade, sociedade, família, finanças, jogo).
 - `public/styles.css`: temas e layout.
 
 ---

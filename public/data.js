@@ -5,6 +5,11 @@
 // =====================================================================
 'use strict';
 
+// Módulos de sistemas (public/modulos/*.js) se registram aqui com MODULOS.push({ id, ...ganchos }).
+// Ganchos chamados pelo motor (app.js): init, migrar, nascer, herdar(velho, filho), ano,
+// patrimonio -> número, ocupacao -> texto|undefined, telas {id: fn}, secao(aba) -> html, ligar.
+var MODULOS = [];
+
 const NOMES_M = ['Miguel', 'Arthur', 'Gael', 'Heitor', 'Theo', 'Davi', 'Bernardo', 'Gabriel', 'Ravi', 'Samuel',
   'Lucas', 'Pedro', 'Matheus', 'Rafael', 'Enzo', 'Guilherme', 'Nicolas', 'Lorenzo', 'Joaquim', 'Bento',
   'Caio', 'Vitor', 'Felipe', 'João', 'Anderson', 'Diego', 'Thiago', 'Bruno', 'Igor', 'Otávio'];

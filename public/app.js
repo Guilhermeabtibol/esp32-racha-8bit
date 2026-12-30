@@ -23,13 +23,22 @@ const fmtCurto = (n) => {
 };
 
 // ---------- estado
-const THEMES = { padrao: 'Padrão', pixel: '8-Bit', minimal: 'Minimalista' };
-const novoEstado = () => ({ settings: { theme: 'padrao', mode: 'light' }, vida: null, cemiterio: [], conquistas: {} });
+const THEMES = { petroleo: 'Petróleo', padrao: 'Padrão', pixel: '8-Bit', minimal: 'Minimalista' };
+const novoEstado = () => ({ settings: { theme: 'petroleo', mode: 'dark' }, vida: null, cemiterio: [], conquistas: {} });
 let S;
 try { S = Object.assign(novoEstado(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (_) { S = novoEstado(); }
 let V = S.vida;
 
 // Completa saves antigos (e vidas novas) com os campos que vieram depois
+// Chama um gancho em todos os módulos (public/modulos/) e devolve a lista de resultados
+function hook(nome, ...args) {
+  const r = [];
+  for (const m of MODULOS) if (typeof m[nome] === 'function') r.push(m[nome](...args));
+  return r;
+}
+const somaHook = (nome) => hook(nome).reduce((s, x) => s + (Number(x) || 0), 0);
+const multHook = (nome) => hook(nome).reduce((a, x) => a * (Number(x) || 1), 1);   // multiplicadores (cidade, país...)
+
 function migrar() {
   if (!S.conquistas || typeof S.conquistas !== 'object') S.conquistas = {};
   if (!Array.isArray(S.cemiterio)) S.cemiterio = [];
@@ -55,6 +64,7 @@ function migrar() {
   V.mercado = Object.assign({ humor: 0, ret: {} }, V.mercado || {});
   const imv = V.bens.filter((b) => b.tipo === 'imovel');
   if (imv.some((b) => b.moro === undefined)) imv.forEach((b, k) => { b.moro = k === 0 && !V.moraComPais; b.alugado = !b.moro; });
+  hook('migrar');
 }
 migrar();
 
@@ -134,7 +144,7 @@ function valorBem(b) {
   if (b.tipo === 'veiculo') return Math.round(b.compra * Math.pow(0.88, b.anos));
   return b.valor;
 }
-const patrimonio = () => V.dinheiro + totalInvest() + valorEmpresas() + V.bens.reduce((s, b) => s + valorBem(b), 0);
+const patrimonio = () => V.dinheiro + totalInvest() + valorEmpresas() + V.bens.reduce((s, b) => s + valorBem(b), 0) + somaHook('patrimonio');
 
 // =====================================================================
 //  NASCER
@@ -150,6 +160,7 @@ function nascer({ nome, sobrenome, sexo, cidade }) {
   };
   migrar();
   criarFamilia();
+  hook('nascer');
   add(`Você nasceu ${sexo === 'F' ? 'menina' : 'menino'} em ${cidade}, no ano de ${ano}.`, 'big');
   const m = V.pessoas.find((p) => p.tipo === 'mae'), pai = V.pessoas.find((p) => p.tipo === 'pai');
   add(`Sua mãe é ${nomeCompleto(m)} (${m.idade} anos) e seu pai é ${nomeCompleto(pai)} (${pai.idade} anos).`);
@@ -193,6 +204,8 @@ function continuarComo(fid) {
   V.pessoas.push({ id: ++V.seq, tipo: tipoVelho, sexo: velho.sexo, nome: velho.nome, sobrenome: velho.sobrenome, idade: velho.idade, rel: f.rel, vivo: false });
   if (conj) V.pessoas.push({ ...conj, id: ++V.seq, tipo: conj.sexo === 'F' ? 'mae' : 'pai', rel: R(50, 85) });
   herdeiros.filter((h) => h.id !== fid).forEach((h) => V.pessoas.push({ ...h, id: ++V.seq, tipo: 'irmao', rel: R(40, 80) }));
+  migrar();
+  hook('herdar', velho, f);
   add(`Você é ${nomeCompleto(V)}, ${V.geracao}ª geração da família.`, 'big');
   add(`${velho.nome} faleceu e deixou ${fmt(heranca)} de herança para você.`);
   tab = 'vida';
@@ -204,6 +217,7 @@ function continuarComo(fid) {
 // =====================================================================
 function envelhecer() {
   if (!V || V.morto || modalAberto) return;
+  V.stAntes = { ...V.st };   // para o HUD mostrar a variação do ano
   V.idade++;
   V.acoes = {};
   add(V.idade === 1 ? 'Você fez 1 aninho.' : `Você fez ${V.idade} anos.`, 'idade');
@@ -217,6 +231,8 @@ function envelhecer() {
   anoPos();
   anoConcurso();
   anoCNH();
+  hook('ano');
+  if (V.morto) return fimDoAno();
   V.karma = clamp(V.karma + (50 - V.karma) * 0.04);
   anoSaude();
   if (checaMorte()) return fimDoAno();
@@ -289,7 +305,7 @@ function anoTrabalho() {
   if (t) {
     const emp = empregoPorId(t.id);
     if (t.id === 'aprendiz' && V.idade > 17) { add('Seu contrato de jovem aprendiz terminou.'); V.trab = null; return; }
-    const liquido = Math.round(t.salario * 0.85);
+    const liquido = Math.round(t.salario * 0.85 * multHook('multSalario'));
     din(liquido);
     add(`💼 Salário do ano (${t.cargo}): +${fmt(liquido)}`, 'money');
     t.anos++; t.anosCargo++;
@@ -332,7 +348,7 @@ function anoContas() {
   if (V.edu.facul) custo += V.edu.facul.custo;
   custo += vivos('filho').filter((f) => f.idade < 18).length * 9000;
   custo += Math.round(Math.min(Math.max(0, patrimonio() - 500000) * 0.006, Math.max(0, V.dinheiro) * 0.5));   // padrão de vida sobe com a riqueza (sem endividar)
-  din(-custo);
+  custo = Math.round(custo * multHook('multCusto')); din(-custo);
   V.marcos.custoAno = custo;
   add(`💸 Contas do ano: -${fmt(custo)}`, 'money');
   if (V.dinheiro < 0) { mod({ feliz: -7 }); add('Você está no vermelho. As dívidas estão tirando seu sono.', 'bad'); }
@@ -885,7 +901,7 @@ function reqConcurso(c) {
   if (c.saude && V.st.saude < c.saude) falta.push(`saúde ${c.saude}+ (teste físico)`);
   return falta;
 }
-const chanceConcurso = (c) => clamp((0.08 + (V.st.intel - c.dif) / 70 + (V.concurso.preparo - 50) / 90 + sorte()) * 100, 2, 85) / 100;
+const chanceConcurso = (c) => clamp((0.08 + (V.st.intel - c.dif) / 70 + (V.concurso.preparo - 50) / 90 + sorte() + somaHook('bonusProva')) * 100, 2, 85) / 100;
 
 function tomarPosse(c) {
   const [cargo, sal] = c.cargos[0];
@@ -998,9 +1014,16 @@ function proximoModal() {
   const box = $('#modal');
   if (!m) { modalAberto = false; box.classList.add('hidden'); return; }
   modalAberto = true;
-  box.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTit">
-    <div class="alca" aria-hidden="true"></div>
-    <h2 id="mTit">${esc(m.titulo || '')}</h2>
+  // eventos e confirmações (só texto) viram cartão central com emoji grande;
+  // menus com conteúdo próprio (html) continuam como folha de baixo
+  const centro = !m.html;
+  const tit = String(m.titulo || '');
+  const em = centro ? tit.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u) : null;
+  box.classList.toggle('centro', centro);
+  box.innerHTML = `<div class="sheet${centro ? ' evento' : ''}" role="dialog" aria-modal="true" aria-labelledby="mTit">
+    ${centro ? '' : '<div class="alca" aria-hidden="true"></div>'}
+    ${em ? `<div class="ev-emoji" aria-hidden="true">${em[1]}</div>` : ''}
+    <h2 id="mTit">${esc(em ? tit.slice(em[0].length) : tit)}</h2>
     ${m.html ? m.html : `<p>${esc(m.texto || '')}</p>`}
     <div class="opts">${(m.opcoes || [{ t: 'OK' }]).map((o, i) => `<button class="btn ${o.ruim ? 'danger' : i === 0 ? 'primary' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}>${esc(o.t)}</button>`).join('')}</div>
   </div>`;
@@ -1016,7 +1039,8 @@ function proximoModal() {
     save();
     if (V && V.morto) tab = 'morte';
     render();
-    proximoModal();
+    // se a opção abriu outro modal, ele já está na tela: não fecha por cima
+    if (!modalAberto) proximoModal();
   }));
 }
 function info(titulo, texto) { modal({ titulo, texto }); }
@@ -1148,7 +1172,7 @@ function candidatar(id) {
   if (usos('vaga') >= 3) return toast('Você já fez entrevistas demais este ano.');
   usar('vaga');
   acao(() => {
-    let p = 0.55 + (V.st.intel - 50) / 150 + (V.st.beleza - 50) / 300 + sorte();
+    let p = 0.55 + (V.st.intel - 50) / 150 + (V.st.beleza - 50) / 300 + sorte() + somaHook('bonusVaga');
     if (emp.prova) {
       if (emp.prova.intel && V.st.intel < emp.prova.intel - R(0, 10)) return `Você reprovou na prova de ${emp.nome}.`;
       if (emp.prova.saude && V.st.saude < emp.prova.saude) return `Você reprovou no teste físico de ${emp.nome}.`;
@@ -1168,7 +1192,7 @@ function vestibular(id) {
   const c = cursoPorId(id);
   if (usos('vest') >= 1) return toast('Só dá pra prestar vestibular uma vez por ano.');
   usar('vest');
-  const p = clamp(((V.st.intel - c.dif) / 50 + 0.45 + (V.edu.nota - 60) / 200) * 100, 5, 95) / 100;
+  const p = clamp(((V.st.intel - c.dif) / 50 + 0.45 + (V.edu.nota - 60) / 200 + somaHook('bonusProva')) * 100, 5, 95) / 100;
   if (P(p)) {
     V.edu.facul = { curso: id, ano: 0, custo: 0 };
     acao(() => (mod({ feliz: 10 }), `🎉 Você passou na universidade federal em ${c.nome}! Curso de ${c.anos} anos.`));
@@ -1197,22 +1221,21 @@ function render() {
   const semVida = !V || tab === 'nova';
   top.classList.toggle('hidden', semVida);
   nav.classList.toggle('hidden', semVida || (V && V.morto));
-  if (semVida) { view.innerHTML = telaNova(); ligarNova(); return; }
+  if (semVida) { autoPara(); view.innerHTML = telaNova(); ligarNova(); return; }
   if (V.morto && tab !== 'ajustes') tab = 'morte';
-  $('#hAv').textContent = avatar(V.sexo, V.idade);
-  $('#hNome').textContent = nomeCompleto(V);
-  $('#hSub').textContent = `${V.idade} ${V.idade === 1 ? 'ano' : 'anos'} · ${ocupacao()}`;
-  $('#hDin').textContent = fmtCurto(V.dinheiro);
-  $('#hDin').classList.toggle('neg', V.dinheiro < 0);
+  if (AUTO.on && (tab !== 'vida' || V.morto)) autoPara();
+  hud();
   $$('.tabbar [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  const telas = { vida: telaVida, carreira: telaCarreira, pessoas: telaPessoas, bens: telaBens, fazer: telaFazer, ajustes: telaAjustes, morte: telaMorte };
-  view.innerHTML = (telas[tab] || telaVida)();
+  const telas = Object.assign({ vida: telaVida, carreira: telaCarreira, pessoas: telaPessoas, bens: telaBens, fazer: telaFazer, ajustes: telaAjustes, morte: telaMorte }, ...MODULOS.map((m) => m.telas || {}));
+  view.innerHTML = (telas[tab] || telaVida)() + (tab === 'vida' ? '' : hook('secao', tab).join(''));
   ligar();
   if (tab === 'vida') { const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight; }
 }
 
 function ocupacao() {
   if (V.morto) return 'Falecido(a)';
+  const extra = hook('ocupacao').find(Boolean);
+  if (extra) return extra;
   if (V.trab) return V.trab.cargo;
   if (V.edu.facul) return `Universitário(a) · ${cursoPorId(V.edu.facul.curso).nome}`;
   if (V.escola === 'fund') return 'Ensino fundamental';
@@ -1232,10 +1255,10 @@ function telaNova() {
     <h1>Outra Vida</h1>
     <p class="muted">Cada toque é um ano. Escolha bem: você só vive uma vez... por vez.</p>
     <div class="card">
-      <label>Sexo</label>
-      <div class="seg" id="sexo">
-        <button data-s="M" class="${sexo === 'M' ? 'sel' : ''}">👦 Menino</button>
-        <button data-s="F" class="${sexo === 'F' ? 'sel' : ''}">👧 Menina</button>
+      <label>Quem você vai ser?</label>
+      <div class="escolhas" id="sexo">
+        <button data-s="M" class="escolha ${sexo === 'M' ? 'sel' : ''}"><span class="e-ic">👦</span><b>Menino</b></button>
+        <button data-s="F" class="escolha ${sexo === 'F' ? 'sel' : ''}"><span class="e-ic">👧</span><b>Menina</b></button>
       </div>
       <label for="nNome">Nome</label>
       <div class="row"><input id="nNome" maxlength="20" value="${esc(nomeAleatorio(sexo))}"><button class="btn icon" id="dNome" aria-label="Sortear nome">🎲</button></div>
@@ -1272,12 +1295,28 @@ function telaVida() {
   const ult = V.log.length - 1;
   const log = V.log.map((e, i) => {
     const linhas = e.linhas.filter((l) => l.k !== 'idade');
-    return `<div class="ano${linhas.length ? '' : ' vazio'}${novo && i === ult ? ' novo' : ''}"><div class="ano-h">${e.idade === 0 ? '<b>👶</b>Nascimento' : `<b>${e.idade}</b>${e.idade === 1 ? 'ano' : 'anos'}`}<span>${e.ano}</span></div>
+    return `<div class="ano${linhas.length ? '' : ' vazio'}${novo && i === ult ? ' novo' : ''}"><div class="ano-h"><b>${e.idade === 0 ? 'Nascimento' : `Idade: ${e.idade} ${e.idade === 1 ? 'ano' : 'anos'}`}</b><span>${e.ano}</span></div>
     ${linhas.map((l) => `<p class="${l.k}">${esc(l.t)}</p>`).join('')}</div>`;
   }).join('');
+  // cartão de perfil (os atributos ficam nos chips do HUD, no topo)
+  const conj = V.pessoas.find((p) => p.tipo === 'conjuge'), par = parceiro();
+  const fem = V.sexo === 'F';
+  const civil = par && par.tipo === 'conjuge' ? (fem ? 'Casada' : 'Casado') : par ? 'Namorando' : conj && !conj.vivo ? (fem ? 'Viúva' : 'Viúvo') : (fem ? 'Solteira' : 'Solteiro');
+  const nFilhos = V.pessoas.filter((p) => p.tipo === 'filho').length;
+  const form = V.edu.cursos.length ? `Superior em ${cursoPorId(V.edu.cursos[V.edu.cursos.length - 1]).nome}`
+    : V.edu.facul ? `Cursando ${cursoPorId(V.edu.facul.curso).nome}` : ['Sem estudo formal', 'Ensino fundamental', 'Ensino médio completo', 'Superior completo'][V.edu.form] || '';
+  const perfil = `<div class="card perfil-card">
+    <div class="pf-av" aria-hidden="true">${avatar(V.sexo, V.idade)}</div>
+    <div class="pf-info"><b class="pf-nome">${esc(nomeCompleto(V))}</b>
+      <div class="pf-chips"><span class="chip-t">${V.idade} ${V.idade === 1 ? 'ano' : 'anos'}</span><span class="chip-t">${civil}</span><span class="chip-t">Filhos: ${nFilhos}</span></div>
+      ${V.idade >= 6 ? `<div class="pf-linha">🎓 ${esc(form)}</div>` : ''}
+      <div class="pf-linha">💼 ${esc(ocupacao())}</div></div>
+    <div class="pf-pat"><span class="mini">Patrimônio</span><b class="${patrimonio() < 0 ? 'neg' : ''}">${fmtCurto(patrimonio())}</b><span class="mini">📍 ${esc(V.cidade)}</span></div>
+  </div>`;
   return `<section class="vida">
+    ${perfil}
+    <h3 class="hoje">📖 Hoje</h3>
     <div id="log" class="log" aria-live="polite">${log}</div>
-    <div class="stats card">${STATS.map((s) => `<div class="stat st-${s.id}${V.st[s.id] < 30 ? ' baixo' : ''}" title="${s.nome}"><span aria-label="${s.nome}">${s.icone}<em> ${s.nome}</em></span>${barra(V.st[s.id])}<b>${V.st[s.id]}</b></div>`).join('')}</div>
   </section>`;
 }
 
@@ -1329,10 +1368,12 @@ function telaCarreira() {
       </div></div>`;
     h += secaoChefe();
   }
-  h += secaoNegocios();
-  h += estudos;
-  h += secaoPos();
-  h += secaoConcursos();
+  // sub-abas: Trabalho (cargo, chefe e vagas) · Estudos · Negócios · Concursos
+  const trabalhoHtml = h;
+  const negociosHtml = secaoNegocios();
+  const estudosHtml = estudos + secaoPos();
+  const concursosHtml = secaoConcursos();
+  h = '';
   if (V.idade >= 14) {
     const vagas = EMPREGOS.filter((e) => !V.trab || e.id !== V.trab.id);
     const abertas = vagas.filter((e) => !requisitos(e).length);
@@ -1345,7 +1386,12 @@ function telaCarreira() {
         ${falta.length ? '' : `<button class="btn small" data-vaga="${e.id}">Candidatar</button>`}</div>`;
     }).join('')}</div></details>`;
   }
-  return `<section class="carreira">${h}</section>`;
+  const partes = { trabalho: trabalhoHtml + h, estudos: estudosHtml, negocios: negociosHtml, concursos: concursosHtml };
+  const nomes = { trabalho: '💼 Trabalho', estudos: '🎓 Estudos', negocios: '🏪 Negócios', concursos: '🏛️ Concursos' };
+  const disp = Object.keys(partes).filter((k) => partes[k]);
+  let atual = SUB.carreira;
+  if (!disp.includes(atual)) atual = (V.escola || V.edu.facul) && !V.trab && disp.includes('estudos') ? 'estudos' : disp[0];
+  return `<section class="carreira">${pilulas('carreira', disp.map((k) => [k, nomes[k]]), atual)}${partes[atual] || ''}</section>`;
 }
 
 function acaoCarreira(a) {
@@ -1378,16 +1424,23 @@ function telaPessoas() {
     ['Família', ['mae', 'pai', 'conjuge', 'parceiro', 'irmao', 'filho', 'neto']],
     ['Amigos', ['amigo']], ['Bichos', ['pet']], ['Ex', ['ex']],
   ];
-  let h = '<section>';
+  // sub-abas: um grupo por vez; "Árvore" aparece se algum módulo tiver essa tela
+  const ids = { 'Família': 'familia', 'Amigos': 'amigos', 'Bichos': 'bichos', 'Ex': 'ex' };
+  const blocos = {};
   for (const [g, tipos] of grupos) {
     const ps = V.pessoas.filter((p) => tipos.includes(p.tipo)).sort((a, b) => b.vivo - a.vivo || tipos.indexOf(a.tipo) - tipos.indexOf(b.tipo));
     if (!ps.length) continue;
-    h += `<h3>${g}</h3><div class="list">${ps.map((p) => `<button class="item pessoa ${p.vivo ? '' : 'off'}" ${p.vivo ? `data-p="${p.id}"` : 'disabled'}>
+    blocos[ids[g]] = [g, `<div class="list menu">${ps.map((p) => `<button class="item pessoa ${p.vivo ? '' : 'off'}" ${p.vivo ? `data-p="${p.id}"` : 'disabled'}>
       <div class="av">${p.vivo ? avatarPessoa(p) : '🪦'}</div>
       <div class="grow"><b>${esc(nomeCompleto(p))}</b><div class="mini">${rotulo(p)} · ${p.idade} ${p.idade === 1 ? 'ano' : 'anos'}${p.vivo ? '' : ' · falecido(a)'}</div>
-      ${p.vivo ? barra(p.rel) : ''}</div></button>`).join('')}</div>`;
+      ${p.vivo ? barra(p.rel) : ''}</div>${p.vivo ? '<span class="chev" aria-hidden="true">›</span>' : ''}</button>`).join('')}</div>`];
   }
-  return h + '</section>';
+  const disp = Object.keys(blocos);
+  const atual = disp.includes(SUB.pessoas) ? SUB.pessoas : disp[0];
+  const temArvore = MODULOS.some((m) => m.telas && m.telas.arvore);
+  const extra = temArvore ? '<button class="pilula arvore" data-fam-arvore><i>🌳</i><span>Árvore</span></button>' : '';
+  const icones = { familia: '👪', amigos: '🤝', bichos: '🐾', ex: '💔' };
+  return `<section class="pessoas">${pilulas('pessoas', disp.map((k) => [k, `${icones[k]} ${blocos[k][0]}`]), atual, extra)}${atual ? blocos[atual][1] : '<p class="muted center">Ninguém por aqui ainda.</p>'}</section>`;
 }
 
 function abrirPessoa(id) {
@@ -1417,8 +1470,9 @@ function abrirPessoa(id) {
     if (p.tipo === 'conjuge') op.push({ t: '📄 Divorciar', ruim: true, f: () => terminar(p) });
   }
   op.push({ t: 'Fechar', f: () => '' });
-  modal({ titulo: `${avatarPessoa(p)} ${nomeCompleto(p)}`,
-    html: `<p class="mini">${rotulo(p)} · ${p.idade} ${p.idade === 1 ? 'ano' : 'anos'}</p>${p.tipo !== 'pet' ? `<div class="stat"><span>Relação</span>${barra(p.rel)}<b>${p.rel}%</b></div>` : ''}`,
+  modal({ titulo: nomeCompleto(p),
+    html: `<div class="pessoa-topo">${p.tipo !== 'pet' ? anel(p.rel, 'Relação', `<span class="av-g">${avatarPessoa(p)}</span>`) : `<div class="anel"><div class="anel-miolo solo"><span class="av-g">${avatarPessoa(p)}</span></div></div>`}
+      <div class="pt-info"><span class="tag">${rotulo(p)}</span><span class="mini">${p.idade} ${p.idade === 1 ? 'ano' : 'anos'}</span>${p.tipo !== 'pet' ? `<b class="pt-rel">${p.rel}%</b><span class="mini">de relação</span>` : ''}</div></div>`,
     opcoes: op });
 }
 
@@ -1604,11 +1658,13 @@ function vender(i) {
 // ---------- Atividades
 function telaFazer() {
   const lista = ATIVIDADES.filter((a) => !a.cond || a.cond());
-  return `<section><div class="grid">${lista.map((a) => {
+  // menu em lista: ícone, título + subtítulo e seta; as liberadas vêm primeiro
+  const ord = [...lista.filter((a) => V.idade >= a.min), ...lista.filter((a) => V.idade < a.min)];
+  return `<section><h3>🎯 Atividades</h3><div class="list menu">${ord.map((a) => {
     const off = V.idade < a.min;
     const custo = V.idade < 18 && a.id === 'medico' ? 0 : a.custo;
-    return `<button class="tile ${off ? 'off' : ''}" ${off ? 'disabled' : `data-at="${a.id}"`}>
-      <span class="ti">${a.icone}</span><b>${a.nome}</b><span class="mini">${off ? `a partir de ${a.min} anos` : `${a.desc}${custo ? ' · ' + fmtCurto(custo) : ''}`}</span></button>`;
+    return `<button class="item linha ${off ? 'off' : ''}" ${off ? 'disabled' : `data-at="${a.id}"`}>
+      <span class="ic">${a.icone}</span><span class="grow"><b>${a.nome}</b><span class="mini">${off ? `a partir de ${a.min} anos` : `${a.desc}${custo ? ' · ' + fmtCurto(custo) : ''}`}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
   }).join('')}</div>
   ${V.doencas.length ? `<div class="card bad-soft"><b>🩺 Saúde:</b> ${V.doencas.map((d) => DOENCAS.find((x) => x.id === d).nome).join(', ')}</div>` : ''}
   </section>`;
@@ -1658,6 +1714,8 @@ function telaAjustes() {
 // ---------- eventos da interface
 let abaAntes = 'vida';
 function ligar() {
+  hook('ligar');
+  $$('[data-sub]').forEach((b) => (b.onclick = () => { const [g, id] = b.dataset.sub.split(':'); SUB[g] = id; render(); }));
   $$('[data-a]').forEach((b) => (b.onclick = () => clique(b.dataset.a)));
   $$('[data-vest]').forEach((b) => (b.onclick = () => vestibular(b.dataset.vest)));
   $$('[data-vaga]').forEach((b) => (b.onclick = () => {
@@ -1712,18 +1770,97 @@ function clique(a) {
 // ---------- tema
 function applyTheme() {
   const r = document.documentElement;
-  r.dataset.theme = THEMES[S.settings.theme] ? S.settings.theme : 'padrao';
-  r.dataset.mode = S.settings.mode === 'dark' ? 'dark' : 'light';
+  r.dataset.theme = THEMES[S.settings.theme] ? S.settings.theme : 'petroleo';
+  r.dataset.mode = S.settings.mode === 'light' ? 'light' : 'dark';
   const bg = getComputedStyle(r).getPropertyValue('--topbar-bg').trim();
   const meta = $('meta[name="theme-color"]'); if (meta && bg) meta.content = bg;
   const mb = $('#modeBtn'); if (mb) mb.textContent = S.settings.mode === 'light' ? '🌙' : '☀️';
+}
+
+// =====================================================================
+//  INTERFACE: HUD do topo, tempo passando, sub-abas e anéis
+//  (só exibição; não muda regras do jogo)
+// =====================================================================
+// Renda líquida aproximada por mês, para mostrar no HUD
+function rendaMensal() {
+  let ano = 0;
+  if (V.trab && V.trab.salario) ano += V.trab.salario * 0.85;
+  if (V.aposentado && V.pensao) ano += V.pensao;
+  for (const b of imoveis()) if (b.alugado && !b.moro) ano += b.valor * ((imovelInfo(b.id) || {}).com ? 0.08 : 0.06);
+  for (const e of V.empresas || []) if (e.ultimo) ano += e.ultimo.lucro;
+  // módulos podem somar renda própria (ex.: salário de mandato) com rendaAnual()
+  for (const m of MODULOS) if (typeof m.rendaAnual === 'function') ano += +m.rendaAnual() || 0;
+  return Math.round(ano / 12);
+}
+
+function hud() {
+  if (!V) return;
+  const dEl = $('#hDin');
+  dEl.textContent = fmtCurto(V.dinheiro);
+  dEl.classList.toggle('neg', V.dinheiro < 0);
+  const r = rendaMensal();
+  $('#hRenda').textContent = r ? `${r > 0 ? '↗ +' : '↘ '}${fmtCurto(r)}/mês` : 'sem renda';
+  $('#hRenda').classList.toggle('neg', r < 0);
+  $('#hData').textContent = String(anoAtual());
+  $('#hIdade').textContent = `${V.idade} ${V.idade === 1 ? 'ano' : 'anos'}`;
+  const ant = V.stAntes || {};
+  $('#hChips').innerHTML = STATS.map((s) => {
+    const v = V.st[s.id], d = ant[s.id] === undefined ? 0 : v - ant[s.id];
+    return `<span class="chip st-${s.id}${v < 30 ? ' baixo' : ''}" title="${s.nome}: ${v}%"><i>${s.icone}</i><span class="chip-bar"><span style="width:${clamp(v)}%"></span></span><b>${v}</b>${d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</small>` : ''}</span>`;
+  }).join('');
+  hudAuto();
+}
+
+// ---------- o tempo passando sozinho (▶ / ⏸, 1x · 2x · 4x)
+const AUTO = { on: false, vel: 1, t: 0 };
+const AUTO_MS = { 1: 3000, 2: 1500, 4: 750 };
+function hudAuto() {
+  const p = $('#playBtn'), v = $('#velBtn');
+  if (p) { p.textContent = AUTO.on ? '⏸' : '▶'; p.classList.toggle('on', AUTO.on); p.setAttribute('aria-label', AUTO.on ? 'Pausar o tempo' : 'Deixar o tempo passar'); }
+  if (v) v.textContent = `${AUTO.vel}x`;
+}
+function autoPara() { AUTO.on = false; clearInterval(AUTO.t); AUTO.t = 0; hudAuto(); }
+function autoLiga() {
+  if (!V || V.morto || modalAberto) return;
+  if (tab !== 'vida') { tab = 'vida'; render(); }
+  AUTO.on = true; clearInterval(AUTO.t);
+  AUTO.t = setInterval(autoTick, AUTO_MS[AUTO.vel]);
+  hudAuto();
+}
+function autoTick() {
+  if (!V || V.morto || modalAberto || tab !== 'vida') return autoPara();
+  envelhecer();
+  if (!V || V.morto || modalAberto) autoPara();
+}
+
+// ---------- sub-abas (pílulas) dentro de Carreira e Pessoas
+const SUB = { carreira: null, pessoas: null };
+function pilulas(grupo, itens, atual, extra = '') {
+  if (itens.length < 2 && !extra) return '';
+  return `<div class="sub-abas" role="tablist">${itens.map(([id, nome]) => `<button class="pilula${id === atual ? ' sel' : ''}" role="tab" aria-selected="${id === atual}" data-sub="${grupo}:${id}">${pilulaRotulo(nome)}</button>`).join('')}${extra}</div>`;
+}
+// "💼 Trabalho" -> ícone em cima, texto embaixo (cabe 4 abas em 360px)
+function pilulaRotulo(nome) {
+  const i = nome.indexOf(' ');
+  return i > 0 ? `<i>${nome.slice(0, i)}</i><span>${nome.slice(i + 1)}</span>` : `<span>${nome}</span>`;
+}
+
+// ---------- anel circular (SVG) para indicadores 0..100
+function anel(v, rotulo, miolo = '') {
+  const r = 30, c = 2 * Math.PI * r, f = clamp(v) / 100;
+  const cls = v >= 60 ? 'ok' : v >= 30 ? 'warn' : 'bad';
+  return `<div class="anel ${cls}"><svg viewBox="0 0 72 72" aria-hidden="true"><circle class="trilho" cx="36" cy="36" r="${r}"/><circle class="arco" cx="36" cy="36" r="${r}" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 36 36)"/></svg>
+    <div class="anel-miolo">${miolo || `<b>${clamp(v)}</b>`}</div><span class="mini">${rotulo}</span></div>`;
 }
 
 // ---------- início
 $$('.tabbar [data-tab]').forEach((b) => (b.onclick = () => { if (modalAberto) return; tab = b.dataset.tab; render(); }));
 $('#ageBtn').onclick = () => { if (tab !== 'vida') tab = 'vida'; envelhecer(); };
 $('#cfgBtn').onclick = () => { if (modalAberto) return; if (tab !== 'ajustes') abaAntes = tab === 'morte' ? 'vida' : tab; tab = 'ajustes'; render(); };
-$('#modeBtn').onclick = () => { S.settings.mode = S.settings.mode === 'light' ? 'dark' : 'light'; save(); applyTheme(); };
+if ($('#modeBtn')) $('#modeBtn').onclick = () => { S.settings.mode = S.settings.mode === 'light' ? 'dark' : 'light'; save(); applyTheme(); };
+if ($('#playBtn')) $('#playBtn').onclick = () => (AUTO.on ? autoPara() : autoLiga());
+if ($('#velBtn')) $('#velBtn').onclick = () => { AUTO.vel = AUTO.vel === 1 ? 2 : AUTO.vel === 2 ? 4 : 1; if (AUTO.on) { clearInterval(AUTO.t); AUTO.t = setInterval(autoTick, AUTO_MS[AUTO.vel]); } hudAuto(); };
+hook('init');
 if (V && V.morto) tab = 'morte';
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

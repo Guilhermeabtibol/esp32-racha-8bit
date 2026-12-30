@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="padrao" data-mode="light">
+<html lang="pt-BR" data-theme="petroleo" data-mode="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Outra Vida</title>
   <meta name="description" content="Simulador de vida: nasça, estude, trabalhe, ame e envelheça, um ano por toque. Funciona offline.">
-  <meta name="theme-color" content="#eef3f8">
+  <meta name="theme-color" content="#122022">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,21 +17,23 @@
     // Aplica tema e modo salvos antes de desenhar a página (evita piscar)
     try {
       var st = (JSON.parse(localStorage.getItem('outra-vida:v1')) || {}).settings || {};
-      document.documentElement.dataset.theme = st.theme || 'padrao';
-      document.documentElement.dataset.mode = st.mode || 'light';
+      document.documentElement.dataset.theme = st.theme || 'petroleo';
+      document.documentElement.dataset.mode = st.mode || 'dark';
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar hidden">
-    <div class="who">
-      <span id="hAv" class="hav">👶</span>
-      <div><b id="hNome"></b><small id="hSub"></small></div>
+  <header class="topbar hud hidden">
+    <div class="hud-din">
+      <b id="hDin" class="money"></b>
+      <small id="hRenda" class="renda"></small>
     </div>
-    <b id="hDin" class="money"></b>
-    <button id="modeBtn" class="icon-btn" aria-label="Alternar modo claro ou escuro">☀️</button>
+    <div class="hud-data"><b id="hData"></b><small id="hIdade"></small></div>
+    <button id="playBtn" class="hud-btn play" aria-label="Deixar o tempo passar">▶</button>
+    <button id="velBtn" class="hud-btn vel" aria-label="Velocidade do tempo">1x</button>
     <button id="cfgBtn" class="icon-btn" aria-label="Ajustes">⚙️</button>
+    <div id="hChips" class="chips" aria-label="Atributos"></div>
   </header>
 
   <main id="view"></main>
@@ -49,6 +51,11 @@
   <div id="toast" class="toast" role="status"></div>
 
   <script src="data.js"></script>
+  <script src="modulos/personalidade.js"></script>
+  <script src="modulos/sociedade.js"></script>
+  <script src="modulos/familia.js"></script>
+  <script src="modulos/financas.js"></script>
+  <script src="modulos/jogo.js"></script>
   <script src="app.js"></script>
   <script>
     // feedback visual ao tocar em "+1 ano"
