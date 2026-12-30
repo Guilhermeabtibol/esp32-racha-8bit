@@ -1,3 +1,38 @@
+# OUTRA VIDA (celular)
+
+Simulador de vida para o celular: cada toque em **+1 ano** é um ano da sua vida. App web (PWA) estático, feito do mesmo jeito que o Easy English: funciona **offline**, instala na tela inicial e o progresso fica salvo no aparelho (`localStorage`).
+
+- **Atributos:** felicidade, saúde, inteligência e aparência.
+- **Vida:** diário ano a ano com eventos aleatórios e escolhas (escola, festas, assaltos, pedidos de casamento, filhos, heranças...).
+- **Carreira:** escola, supletivo, vestibular (federal ou particular), 8 cursos e empregos com plano de carreira, promoção, aumento e aposentadoria.
+- **Pessoas:** pais, irmãos, amigos, namoro, casamento, divórcio, filhos, netos e bichos de estimação.
+- **Bens:** sair de casa, veículos e imóveis (desvalorizam ou valorizam, têm manutenção).
+- **Fazer:** academia, biblioteca, médico, balada, app de namoro, viagens, loteria, cassino, autoescola...
+- **Morte e gerações:** obituário, cemitério e opção de continuar a família como um dos filhos, com herança.
+- **Temas:** 8-Bit, Padrão e Minimalista, cada um com modo claro e escuro.
+
+## Rodar localmente
+
+```bash
+cd public
+python3 -m http.server 8000
+# abra http://localhost:8000
+```
+
+Ao mudar arquivos, aumente a `VERSION` em `public/sw.js` para o celular baixar a versão nova.
+
+## Deploy
+
+Render **Static Site** (gratuito), publish directory `public`. Configuração em `render.yaml`.
+
+## Arquivos
+
+- `public/data.js`: nomes, cidades, cursos, empregos, bens, doenças e eventos.
+- `public/app.js`: motor do jogo (o ano passa, ações, morte, herança) e telas.
+- `public/styles.css`: temas e layout.
+
+---
+
 # RACHA 8-BIT
 
 Jogo de arrancada em pixel art para o ESP32 HW-724 (OLED 128x64), jogado com o controle de PS4 por Bluetooth.

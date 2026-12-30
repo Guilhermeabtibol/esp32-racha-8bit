@@ -1,0 +1,458 @@
+// =====================================================================
+//  VIDA · dados do jogo
+//  Os eventos usam as funções do motor (app.js), que já existem quando
+//  eles rodam: mod, din, R, P, pick, novaPessoa, parceiro, vivos...
+// =====================================================================
+'use strict';
+
+const NOMES_M = ['Miguel', 'Arthur', 'Gael', 'Heitor', 'Theo', 'Davi', 'Bernardo', 'Gabriel', 'Ravi', 'Samuel',
+  'Lucas', 'Pedro', 'Matheus', 'Rafael', 'Enzo', 'Guilherme', 'Nicolas', 'Lorenzo', 'Joaquim', 'Bento',
+  'Caio', 'Vitor', 'Felipe', 'João', 'Anderson', 'Diego', 'Thiago', 'Bruno', 'Igor', 'Otávio'];
+const NOMES_F = ['Helena', 'Alice', 'Laura', 'Maria', 'Valentina', 'Heloísa', 'Cecília', 'Manuela', 'Júlia', 'Sophia',
+  'Lívia', 'Beatriz', 'Isabela', 'Lara', 'Clara', 'Antonella', 'Lorena', 'Mariana', 'Yasmin', 'Ana',
+  'Camila', 'Larissa', 'Bianca', 'Gabriela', 'Rafaela', 'Luana', 'Vitória', 'Elisa', 'Rebeca', 'Marina'];
+const SOBRENOMES = ['Silva', 'Santos', 'Oliveira', 'Souza', 'Lima', 'Pereira', 'Ferreira', 'Costa', 'Rodrigues', 'Almeida',
+  'Nascimento', 'Araújo', 'Melo', 'Barbosa', 'Ribeiro', 'Carvalho', 'Rocha', 'Gomes', 'Martins', 'Freitas',
+  'Moreira', 'Cardoso', 'Teixeira', 'Batista', 'Campos', 'Moura', 'Duarte', 'Barros', 'Vieira', 'Monteiro'];
+const CIDADES = ['Cuiabá', 'São Paulo', 'Rio de Janeiro', 'Belo Horizonte', 'Salvador', 'Recife', 'Fortaleza', 'Curitiba',
+  'Porto Alegre', 'Manaus', 'Belém', 'Goiânia', 'Campo Grande', 'Florianópolis', 'Vitória', 'Natal', 'Brasília', 'Porto Velho'];
+
+// ---------- Faculdade
+const CURSOS = [
+  { id: 'med',   nome: 'Medicina',             anos: 6, dif: 78, custo: 95000 },
+  { id: 'dir',   nome: 'Direito',              anos: 5, dif: 58, custo: 38000 },
+  { id: 'eng',   nome: 'Engenharia Mecânica',  anos: 5, dif: 62, custo: 42000 },
+  { id: 'comp',  nome: 'Ciência da Computação', anos: 4, dif: 58, custo: 34000 },
+  { id: 'adm',   nome: 'Administração',        anos: 4, dif: 40, custo: 24000 },
+  { id: 'ped',   nome: 'Pedagogia',            anos: 4, dif: 30, custo: 14000 },
+  { id: 'edf',   nome: 'Educação Física',      anos: 4, dif: 32, custo: 18000 },
+  { id: 'enf',   nome: 'Enfermagem',           anos: 5, dif: 45, custo: 26000 },
+];
+const cursoPorId = (id) => CURSOS.find((c) => c.id === id);
+
+// ---------- Empregos
+// form: 0 nada, 1 fundamental, 2 médio, 3 superior. curso: exige esse curso.
+// cargos: [nome, salário anual bruto]
+const EMPREGOS = [
+  { id: 'aprendiz',  nome: 'Jovem Aprendiz', icone: '🧾', idade: [14, 17], form: 0, estudando: true,
+    cargos: [['Jovem aprendiz', 9500]] },
+  { id: 'lanche',    nome: 'Lanchonete', icone: '🍔', idade: [16, 99], form: 0,
+    cargos: [['Atendente', 19000], ['Chapeiro', 23000], ['Supervisor de turno', 30000], ['Gerente da loja', 52000]] },
+  { id: 'entrega',   nome: 'Entregas por aplicativo', icone: '🛵', idade: [18, 99], form: 0, cnh: true,
+    cargos: [['Entregador', 26000], ['Entregador nível ouro', 34000]] },
+  { id: 'loja',      nome: 'Comércio', icone: '🛍️', idade: [18, 99], form: 2,
+    cargos: [['Vendedor', 26000], ['Vendedor sênior', 36000], ['Gerente de vendas', 68000], ['Gerente regional', 120000]] },
+  { id: 'oficina',   nome: 'Oficina mecânica', icone: '🔧', idade: [16, 99], form: 1,
+    cargos: [['Ajudante de mecânico', 21000], ['Mecânico', 36000], ['Preparador de motores', 60000], ['Chefe de oficina', 90000]] },
+  { id: 'recepcao',  nome: 'Recepção', icone: '🛎️', idade: [18, 99], form: 2,
+    cargos: [['Recepcionista', 25000], ['Recepcionista bilíngue', 33000], ['Coordenador de atendimento', 52000]] },
+  { id: 'policia',   nome: 'Polícia Militar', icone: '👮', idade: [18, 45], form: 2, prova: { intel: 45, saude: 55 },
+    cargos: [['Soldado', 62000], ['Cabo', 72000], ['Sargento', 90000], ['Tenente', 125000], ['Capitão', 165000]] },
+  { id: 'professor', nome: 'Escola', icone: '🍎', idade: [21, 99], form: 3, curso: 'ped',
+    cargos: [['Professor auxiliar', 38000], ['Professor', 55000], ['Coordenador pedagógico', 78000], ['Diretor de escola', 105000]] },
+  { id: 'personal',  nome: 'Academia', icone: '🏋️', idade: [21, 99], form: 3, curso: 'edf',
+    cargos: [['Instrutor', 32000], ['Personal trainer', 60000], ['Dono de academia', 140000]] },
+  { id: 'enfermeiro', nome: 'Hospital', icone: '🩺', idade: [22, 99], form: 3, curso: 'enf',
+    cargos: [['Técnico de enfermagem', 42000], ['Enfermeiro', 68000], ['Enfermeiro chefe', 98000]] },
+  { id: 'dev',       nome: 'Empresa de tecnologia', icone: '💻', idade: [20, 99], form: 3, curso: 'comp',
+    cargos: [['Estagiário de TI', 24000], ['Programador júnior', 62000], ['Programador pleno', 110000], ['Programador sênior', 175000], ['Tech lead', 260000]] },
+  { id: 'engenheiro', nome: 'Montadora de carros', icone: '🏭', idade: [22, 99], form: 3, curso: 'eng',
+    cargos: [['Engenheiro trainee', 70000], ['Engenheiro', 120000], ['Engenheiro sênior', 180000], ['Diretor de engenharia', 320000]] },
+  { id: 'advogado',  nome: 'Escritório de advocacia', icone: '⚖️', idade: [22, 99], form: 3, curso: 'dir', prova: { intel: 55 },
+    cargos: [['Advogado júnior', 65000], ['Advogado', 115000], ['Sócio', 280000], ['Desembargador', 450000]] },
+  { id: 'medico',    nome: 'Hospital (médico)', icone: '🥼', idade: [24, 99], form: 3, curso: 'med',
+    cargos: [['Médico residente', 85000], ['Médico', 190000], ['Especialista', 320000], ['Chefe de cirurgia', 520000]] },
+  { id: 'gestor',    nome: 'Empresa', icone: '📈', idade: [22, 99], form: 3, curso: 'adm',
+    cargos: [['Analista', 55000], ['Coordenador', 90000], ['Gerente', 150000], ['Diretor', 280000], ['CEO', 700000]] },
+];
+const empregoPorId = (id) => EMPREGOS.find((e) => e.id === id);
+
+// ---------- Veículos
+const VEICULOS = [
+  { id: 'moto',    nome: 'Moto 160cc',        icone: '🏍️', preco: 17000 },
+  { id: 'popular', nome: 'Carro popular',     icone: '🚗', preco: 72000 },
+  { id: 'sedan',   nome: 'Sedã',              icone: '🚙', preco: 145000 },
+  { id: 'suv',     nome: 'SUV',               icone: '🚐', preco: 240000 },
+  { id: 'luxo',    nome: 'Carro de luxo',     icone: '🏎️', preco: 650000 },
+];
+
+// ---------- Imóveis
+const IMOVEIS = [
+  { id: 'kitnet', nome: 'Kitnet', icone: '🏚️', preco: 140000 },
+  { id: 'apto',   nome: 'Apartamento', icone: '🏢', preco: 380000 },
+  { id: 'casa',   nome: 'Casa com quintal', icone: '🏡', preco: 720000 },
+  { id: 'praia',  nome: 'Casa de praia', icone: '🏖️', preco: 1300000 },
+  { id: 'mansao', nome: 'Mansão', icone: '🏰', preco: 4500000 },
+];
+
+// ---------- Doenças
+const DOENCAS = [
+  { id: 'dengue',   nome: 'Dengue',            dano: 12, cura: 0.9, sozinha: 0.7 },
+  { id: 'gastrite', nome: 'Gastrite',          dano: 5,  cura: 0.85, sozinha: 0.2 },
+  { id: 'enxaqueca', nome: 'Enxaqueca',        dano: 4,  cura: 0.7, sozinha: 0.15 },
+  { id: 'pressao',  nome: 'Pressão alta',      dano: 4,  cura: 0.5, sozinha: 0, min: 35 },
+  { id: 'diabetes', nome: 'Diabetes',          dano: 5,  cura: 0.3, sozinha: 0, min: 30 },
+  { id: 'depressao', nome: 'Depressão',        dano: 3,  cura: 0.6, sozinha: 0.1, feliz: 12 },
+  { id: 'hernia',   nome: 'Hérnia de disco',   dano: 6,  cura: 0.75, sozinha: 0, min: 28 },
+  { id: 'cancer',   nome: 'Câncer',            dano: 18, cura: 0.45, sozinha: 0, min: 40 },
+  { id: 'cardio',   nome: 'Problema no coração', dano: 11, cura: 0.5, sozinha: 0, min: 50 },
+];
+
+// ---------- Eventos aleatórios
+// min/max: idade. p: chance por ano. once: só uma vez na vida. cond(v): condição extra.
+// run(v) devolve um texto (vai para o diário) ou { titulo, texto, opcoes: [{ t, f(v) -> texto }] }.
+const EVENTOS = [
+  { id: 'palavra', min: 1, max: 2, p: 0.7, once: true,
+    run: () => { mod({ feliz: 3 }); return `Você falou sua primeira palavra: "${pick(['mamãe', 'papai', 'não', 'bola', 'vrum', 'água'])}".`; } },
+  { id: 'passos', min: 1, max: 1, p: 0.9, once: true, run: () => 'Você deu seus primeiros passinhos pela casa.' },
+  { id: 'presente', min: 3, max: 9, p: 0.18, once: true,
+    run: () => { mod({ feliz: 6 }); return `Você ganhou ${pick(['um carrinho de controle remoto', 'uma bicicleta', 'um videogame', 'uma boneca falante', 'um kit de massinha'])} e não larga por nada.`; } },
+  { id: 'catapora', min: 2, max: 10, p: 0.1, once: true,
+    run: () => { mod({ saude: -6, feliz: -3 }); return 'Você pegou catapora e ficou uma semana coçando tudo.'; } },
+  { id: 'cachorro', min: 3, max: 12, p: 0.08,
+    run: () => ({ titulo: '🐕 Cachorro do vizinho', texto: 'O cachorro do vizinho veio latindo na sua direção.',
+      opcoes: [
+        { t: 'Fazer carinho', f: () => P(0.7) ? (mod({ feliz: 5 }), 'Ele abanou o rabo e virou seu melhor amigo da rua.') : (mod({ saude: -10, feliz: -6 }), 'Ele te mordeu! Você tomou vacina e levou pontos.') },
+        { t: 'Sair correndo', f: () => (mod({ feliz: -2 }), 'Você correu até em casa com o coração na boca.') },
+      ] }) },
+  { id: 'briga', min: 7, max: 16, p: 0.1,
+    run: () => ({ titulo: '😠 Confusão no recreio', texto: `${nomeAleatorio()} te empurrou na frente de todo mundo.`,
+      opcoes: [
+        { t: 'Revidar', f: (v) => { v.edu.nota = clamp(v.edu.nota - 5); return P(0.5) ? (mod({ feliz: 5 }), 'Você ganhou a briga, mas levou uma advertência.') : (mod({ saude: -8, feliz: -6 }), 'Você apanhou feio e ainda levou advertência.'); } },
+        { t: 'Contar ao professor', f: (v) => { v.edu.nota = clamp(v.edu.nota + 2); mod({ feliz: -2 }); return 'O professor resolveu, mas te chamaram de dedo-duro a semana toda.'; } },
+        { t: 'Ignorar', f: () => (mod({ feliz: -3 }), 'Você engoliu o orgulho e foi embora.') },
+      ] }) },
+  { id: 'amigo', min: 6, max: 17, p: 0.28, cond: (v) => v.escola,
+    run: () => { const a = novaPessoa('amigo', { idadeBase: V.idade }); return `Você fez amizade com ${a.nome} na escola.`; } },
+  { id: 'prova', min: 7, max: 17, p: 0.25, cond: (v) => v.escola,
+    run: () => ({ titulo: '📝 Prova surpresa', texto: 'O professor anunciou uma prova surpresa de matemática.',
+      opcoes: [
+        { t: 'Fazer com calma', f: (v) => { const ok = P(0.3 + V.st.intel / 120); v.edu.nota = clamp(v.edu.nota + (ok ? 8 : -6)); return ok ? (mod({ feliz: 4, intel: 1 }), 'Tirou nota alta!') : (mod({ feliz: -4 }), 'Foi mal na prova.'); } },
+        { t: 'Colar do colega', f: (v) => (karma(-2), P(0.6)) ? (v.edu.nota = clamp(v.edu.nota + 6), 'Ninguém viu. Nota boa... dessa vez.') : (v.edu.nota = clamp(v.edu.nota - 15), mod({ feliz: -6 }), 'Você foi pego colando e ficou com zero.') },
+        { t: 'Chutar tudo', f: (v) => { const d = R(-10, 8); v.edu.nota = clamp(v.edu.nota + d); return d > 0 ? 'Chutou e acertou um monte. Sorte!' : 'Chutou e errou quase tudo.'; } },
+      ] }) },
+  { id: 'feira', min: 8, max: 14, p: 0.1, cond: (v) => v.escola,
+    run: (v) => { if (V.st.intel > 62) { mod({ feliz: 8 }); v.edu.nota = clamp(v.edu.nota + 6); return 'Seu vulcão de bicarbonato ganhou o 1º lugar na feira de ciências!'; } mod({ feliz: 1 }); return 'Você apresentou um projeto na feira de ciências.'; } },
+  { id: 'crush', min: 12, max: 17, p: 0.16, cond: () => !parceiro(),
+    run: () => { const sexo = V.sexo === 'M' ? 'F' : 'M'; const nome = nomeAleatorio(sexo);
+      return { titulo: '💘 Paixão de escola', texto: `Você está a fim de ${nome}, da sua sala.`,
+        opcoes: [
+          { t: 'Se declarar', f: () => P(0.25 + V.st.beleza / 160) ? (novaPessoa('parceiro', { nome, sexo, idadeBase: V.idade }), mod({ feliz: 12 }), `${nome} disse SIM! Vocês estão namorando.`) : (mod({ feliz: -10 }), `${nome} disse que te vê só como amigo(a). Doeu.`) },
+          { t: 'Guardar segredo', f: () => (mod({ feliz: -2 }), 'Você ficou só olhando de longe.') },
+        ] }; } },
+  { id: 'espinhas', min: 13, max: 16, p: 0.15, once: true, run: () => { mod({ beleza: -5, feliz: -3 }); return 'Uma explosão de espinhas apareceu no seu rosto.'; } },
+  { id: 'festa', min: 14, max: 17, p: 0.13,
+    run: () => ({ titulo: '🎉 Festa escondida', texto: 'Te chamaram pra uma festa sem os seus pais saberem.',
+      opcoes: [
+        { t: 'Ir escondido', f: () => { mod({ feliz: 9 }); if (P(0.3)) { pais().forEach((p) => (p.rel = clamp(p.rel - 12))); return 'A festa foi ótima, mas seus pais descobriram. Castigo!'; } return 'Foi a melhor festa do ano e ninguém descobriu.'; } },
+        { t: 'Ficar em casa', f: () => (mod({ feliz: -3 }), 'Você ficou vendo as fotos da festa pelo celular.') },
+      ] }) },
+  { id: 'mesada', min: 8, max: 17, p: 0.3, cond: () => pais().length > 0,
+    run: () => { const x = R(5, 40) * 10; din(x); return `Seus pais te deram ${fmt(x)} de mesada que você guardou.`; } },
+  { id: 'game', min: 8, max: 25, p: 0.1, run: () => { mod({ feliz: 5, intel: -1 }); return `Você zerou ${pick(['um jogo de corrida', 'um RPG de 80 horas', 'um jogo de terror', 'um jogo de futebol'])} e ficou orgulhoso(a).`; } },
+  { id: 'achou', min: 5, max: 99, p: 0.04, run: () => { const x = R(10, 300); din(x); return `Você achou ${fmt(x)} no chão.`; } },
+  { id: 'gripe', min: 0, max: 99, p: 0.12, run: () => { mod({ saude: -R(2, 6) }); return 'Você pegou uma gripe forte.'; } },
+  { id: 'assalto', min: 16, max: 99, p: 0.04,
+    run: () => ({ titulo: '🔪 Assalto', texto: 'Um assaltante te abordou na saída do mercado.',
+      opcoes: [
+        { t: 'Entregar tudo', f: () => { const x = Math.min(R(200, 2500), Math.max(0, V.dinheiro)); din(-x); mod({ feliz: -6 }); return `Você entregou o celular e ${fmt(x)}.`; } },
+        { t: 'Reagir', f: () => P(0.3 + sorte()) ? (mod({ feliz: 6 }), 'Você assustou o ladrão e ele fugiu.') : (mod({ saude: -28, feliz: -10 }), 'Você se machucou feio e foi parar no hospital.') },
+        { t: 'Correr', f: () => P(0.6) ? 'Você correu e conseguiu escapar.' : (din(-Math.min(800, Math.max(0, V.dinheiro))), mod({ feliz: -5 }), 'Ele te alcançou e levou sua carteira.') },
+      ] }) },
+  { id: 'rifa', min: 10, max: 99, p: 0.03, run: () => { const x = R(5, 50) * 100; din(x); mod({ feliz: 5 }); return `Você ganhou uma rifa da igreja: ${fmt(x)}!`; } },
+  { id: 'emprestimo', min: 18, max: 80, p: 0.07, cond: () => vivos('amigo').length > 0 && V.dinheiro > 2000,
+    run: () => { const a = pick(vivos('amigo')); const x = Math.round(Math.min(V.dinheiro * 0.3, R(5, 50) * 100) / 100) * 100;
+      return { titulo: '🤝 Pedido de empréstimo', texto: `${a.nome} pediu ${fmt(x)} emprestado.`,
+        opcoes: [
+          { t: 'Emprestar', f: () => { din(-x); karma(3); a.rel = clamp(a.rel + 10); if (P(0.6 + sorte())) { din(x); return `${a.nome} pagou certinho. A amizade ficou mais forte.`; } a.rel = clamp(a.rel - 25); return `${a.nome} sumiu com o dinheiro.`; } },
+          { t: 'Negar', f: () => { a.rel = clamp(a.rel - 10); return `${a.nome} ficou chateado(a).`; } },
+        ] }; } },
+  { id: 'heranca_tio', min: 20, max: 90, p: 0.012, once: true, run: () => { const x = R(10, 200) * 1000; din(x); mod({ feliz: 10 }); return `Um tio distante faleceu e deixou ${fmt(x)} de herança para você.`; } },
+  { id: 'acidente', min: 3, max: 99, p: 0.03, run: () => { mod({ saude: -R(6, 14) }); return `Você ${pick(['escorregou no banheiro', 'caiu da escada', 'torceu o tornozelo jogando bola', 'se cortou na cozinha'])}.`; } },
+  { id: 'multa', min: 18, max: 99, p: 0.08, cond: (v) => v.cnh && veiculos().length, run: () => { const x = R(2, 15) * 100; din(-x); return `Você levou uma multa de trânsito de ${fmt(x)}.`; } },
+  { id: 'quebrou', min: 18, max: 99, p: 0.08, cond: () => veiculos().length,
+    run: () => { const c = pick(veiculos()); const x = R(8, 60) * 100;
+      return { titulo: '🔧 Carro quebrou', texto: `Seu ${c.nome} quebrou no meio da avenida. O conserto custa ${fmt(x)}.`,
+        opcoes: [
+          { t: 'Consertar', f: () => (din(-x), 'O carro voltou zerado da oficina.') },
+          { t: 'Vender como está', f: () => { const val = Math.round(valorBem(c) * 0.5); din(val); V.bens = V.bens.filter((b) => b !== c); return `Você vendeu o carro por ${fmt(val)}.`; } },
+        ] }; } },
+  { id: 'headhunter', min: 22, max: 60, p: 0.05, cond: (v) => v.trab && v.trab.id !== 'aprendiz',
+    run: (v) => { const nova = Math.round(v.trab.salario * 1.3 / 100) * 100;
+      return { titulo: '📞 Proposta de emprego', texto: `Uma empresa concorrente te ofereceu ${fmt(nova)} por ano para fazer o mesmo trabalho.`,
+        opcoes: [
+          { t: 'Aceitar', f: () => { if (!V.trab) return 'A proposta não valia mais.'; V.trab.salario = nova; V.trab.anosCargo = 0; mod({ feliz: 6 }); return 'Você trocou de empresa e ganhou um aumento.'; } },
+          { t: 'Recusar', f: () => { if (V.trab) V.trab.desemp = clamp(V.trab.desemp + 8); return 'Você recusou. Seu chefe soube e gostou da lealdade.'; } },
+        ] }; } },
+  { id: 'gato', min: 18, max: 90, p: 0.06,
+    run: () => { const especie = pick(['gato', 'cachorro']); return { titulo: especie === 'gato' ? '🐈 Visita na porta' : '🐕 Visita na porta', texto: `Um ${especie} abandonado apareceu na sua porta, todo molhado.`,
+      opcoes: [
+        { t: 'Adotar', f: () => { const p = novaPessoa('pet', { nome: pick(['Pipoca', 'Biscoito', 'Nina', 'Paçoca', 'Bolinha', 'Thor', 'Mel', 'Faísca']), especie }); mod({ feliz: 8 }); karma(4); V.marcos.pets++; return `Você adotou o ${especie} e deu o nome de ${p.nome}.`; } },
+        { t: 'Deixar ir', f: () => (mod({ feliz: -2 }), karma(-1), 'Você fechou a porta, mas ficou pensando nele.') },
+      ] }; } },
+  { id: 'viral', min: 14, max: 70, p: 0.02, run: () => { mod({ feliz: 8 }); V.fama = clamp(V.fama + 10); return 'Um vídeo seu viralizou na internet!'; } },
+  { id: 'crise', min: 40, max: 50, p: 0.12, once: true,
+    run: () => ({ titulo: '🪞 Crise dos 40', texto: 'Você se olhou no espelho e sentiu o tempo passando.',
+      opcoes: [
+        { t: 'Fazer terapia', f: () => (din(-4000), mod({ feliz: 10 }), 'A terapia ajudou muito.') },
+        { t: 'Comprar algo caro', f: () => { irPara('bens'); return 'Você foi direto ver carros e casas...'; } },
+        { t: 'Aceitar a idade', f: () => (mod({ feliz: -2 }), 'A vida segue.') },
+      ] }) },
+  { id: 'aposentar', min: 65, max: 99, p: 0.35, cond: (v) => v.trab,
+    run: (v) => ({ titulo: '🏖️ Aposentadoria', texto: 'Você já pode se aposentar. Quer parar de trabalhar?',
+      opcoes: [
+        { t: 'Aposentar', f: () => { aposentar(); return 'Você se aposentou! Agora é só curtir.'; } },
+        { t: 'Continuar trabalhando', f: () => (V.trab ? `Você vai continuar como ${V.trab.cargo}.` : 'Você segue a vida.') },
+      ] }) },
+  { id: 'pedido', min: 18, max: 70, p: 0.22, cond: () => { const p = parceiro(); return p && p.tipo === 'parceiro' && p.rel > 70; },
+    run: () => { const p = parceiro(); return { titulo: '💍 Pedido de casamento', texto: `${p.nome} se ajoelhou e te pediu em casamento!`,
+      opcoes: [
+        { t: 'Aceitar', f: () => casar(p) },
+        { t: 'Recusar', f: () => { p.rel = clamp(p.rel - 30); if (p.rel < 30) { terminar(p); return `${p.nome} ficou arrasado(a) e terminou com você.`; } return `${p.nome} ficou muito triste.`; } },
+      ] }; } },
+  { id: 'bebe', min: 20, max: 44, p: 0.22, cond: () => { const p = parceiro(); return p && p.tipo === 'conjuge' && p.rel > 50; },
+    run: () => { const p = parceiro(); return { titulo: '👶 Família', texto: `${p.nome} disse que quer ter um filho com você.`,
+      opcoes: [
+        { t: 'Vamos!', f: () => terFilho(p) },
+        { t: 'Ainda não', f: () => { p.rel = clamp(p.rel - 6); return `${p.nome} entendeu, mas ficou pensativo(a).`; } },
+      ] }; } },
+  { id: 'briga_casal', min: 16, max: 90, p: 0.1, cond: () => parceiro(),
+    run: () => { const p = parceiro(); p.rel = clamp(p.rel - R(5, 15)); return `Você e ${p.nome} brigaram feio por causa de ${pick(['dinheiro', 'ciúmes', 'louça suja', 'futebol', 'quem esqueceu de pagar a conta de luz'])}.`; } },
+  { id: 'traicao', min: 18, max: 80, p: 0.03, cond: () => parceiro(),
+    run: () => { const p = parceiro(); return { titulo: '💔 Traição', texto: `Você descobriu que ${p.nome} te traiu.`,
+      opcoes: [
+        { t: 'Perdoar', f: () => { karma(3); p.rel = clamp(p.rel - 20); mod({ feliz: -10 }); return 'Você perdoou, mas a confiança ficou abalada.'; } },
+        { t: 'Terminar', f: () => { mod({ feliz: -14 }); return terminar(p); } },
+      ] }; } },
+  { id: 'filho_nota', min: 25, max: 99, p: 0.12, cond: () => vivos('filho').some((f) => f.idade >= 6 && f.idade <= 17),
+    run: () => { const f = pick(vivos('filho').filter((x) => x.idade >= 6 && x.idade <= 17)); mod({ feliz: 4 }); f.rel = clamp(f.rel + 4); return `${f.nome} ${pick(['tirou 10 na prova', 'ganhou uma medalha na natação', 'foi eleito(a) representante da turma', 'aprendeu a andar de bicicleta sozinho(a)'])}.`; } },
+  { id: 'pais_ajuda', min: 25, max: 80, p: 0.08, cond: () => pais().some((p) => p.idade >= 60) && V.dinheiro > 3000,
+    run: () => { const p = pick(pais().filter((x) => x.idade >= 60)); const x = R(10, 40) * 100;
+      return { titulo: '🧓 Ajuda em casa', texto: `${p.nome} (${p.tipo === 'mae' ? 'sua mãe' : 'seu pai'}) está com contas atrasadas e pediu ${fmt(x)}.`,
+        opcoes: [
+          { t: 'Ajudar', f: () => { din(-x); karma(4); p.rel = clamp(p.rel + 15); mod({ feliz: 3 }); return 'Você ajudou e recebeu um abraço apertado.'; } },
+          { t: 'Não posso agora', f: () => { karma(-2); p.rel = clamp(p.rel - 10); return 'Você disse que não podia.'; } },
+        ] }; } },
+  { id: 'cripto', min: 21, max: 75, p: 0.06, cond: () => V.dinheiro > 15000,
+    run: () => ({ titulo: '🪙 Investimento milagroso', texto: 'Um conhecido te chamou pra investir R$ 10.000 numa moeda digital que "só sobe".',
+      opcoes: [
+        { t: 'Investir', f: () => { din(-10000); if (P(0.3)) { din(30000); mod({ feliz: 10 }); return 'A moeda disparou! Você triplicou o dinheiro.'; } mod({ feliz: -8 }); return 'A moeda virou pó. Você perdeu tudo.'; } },
+        { t: 'Recusar', f: () => 'Você recusou. Seis meses depois, saiu no jornal que era golpe.' },
+      ] }) },
+  { id: 'enchente', min: 18, max: 99, p: 0.02, run: () => { const x = R(10, 80) * 100; din(-x); mod({ feliz: -5 }); return `Uma enchente entrou em casa e causou ${fmt(x)} de prejuízo.`; } },
+  { id: 'show', min: 15, max: 70, p: 0.06, run: () => { din(-350); mod({ feliz: 6 }); return 'Você foi ao show da sua banda favorita.'; } },
+  { id: 'velhice', min: 70, max: 120, p: 0.25, run: () => { mod({ saude: -R(2, 8) }); return pick(['Suas costas não são mais as mesmas.', 'Você esqueceu onde deixou os óculos (estavam na cabeça).', 'O joelho começou a ranger.']); } },
+  { id: 'neto', min: 45, max: 99, p: 0.15, cond: () => vivos('filho').some((f) => f.idade >= 22),
+    run: () => { const f = pick(vivos('filho').filter((x) => x.idade >= 22)); const sexo = P(0.5) ? 'M' : 'F'; const n = novaPessoa('neto', { sexo, idade: 0, sobrenome: f.sobrenome }); mod({ feliz: 8 }); return `${f.nome} teve um bebê! Seu ${sexo === 'M' ? 'neto' : 'neta'} se chama ${n.nome}.`; } },
+  { id: 'ex', min: 22, max: 70, p: 0.04, cond: () => vivos('ex').length && !parceiro(),
+    run: () => { const e = pick(vivos('ex')); return { titulo: '📱 Mensagem do passado', texto: `${e.nome}, seu(sua) ex, mandou mensagem: "Saudade..."`,
+      opcoes: [
+        { t: 'Reatar', f: () => P(0.5) ? (e.tipo = 'parceiro', e.rel = 60, mod({ feliz: 8 }), `Vocês voltaram a namorar!`) : (mod({ feliz: -5 }), `Era só carência. ${e.nome} sumiu de novo.`) },
+        { t: 'Ignorar', f: () => 'Você deixou no visualizado.' },
+      ] }; } },
+  // ---------- bebê e infância
+  { id: 'dente', min: 0, max: 1, p: 0.6, once: true, run: () => { mod({ feliz: -2 }); return 'Nasceu seu primeiro dente. Você chorou a noite toda e ninguém dormiu.'; } },
+  { id: 'moeda', min: 1, max: 4, p: 0.05, once: true, run: () => { mod({ saude: -3 }); return 'Você engoliu uma moeda de 10 centavos. Ela saiu no dia seguinte, sem juros.'; } },
+  { id: 'parede', min: 3, max: 7, p: 0.14,
+    run: () => ({ titulo: '🖍️ Obra de arte', texto: 'Você desenhou um dinossauro gigante na parede da sala. Sua mãe está chegando.',
+      opcoes: [
+        { t: 'Assumir a culpa', f: () => { karma(3); pais().forEach((p) => (p.rel = clamp(p.rel - 3))); return 'Você ficou de castigo, mas seus pais acharam o dinossauro bonito.'; } },
+        { t: 'Culpar o amigo imaginário', f: () => { karma(-2); return P(0.5) ? 'Colou! O amigo imaginário ficou sem sobremesa.' : (pais().forEach((p) => (p.rel = clamp(p.rel - 6))), 'Ninguém acreditou. Castigo dobrado.'); } },
+      ] }) },
+  { id: 'fada', min: 6, max: 8, p: 0.7, once: true, run: () => { const x = R(1, 4) * 5; din(x); mod({ feliz: 3 }); return `A fada do dente deixou ${fmt(x)} debaixo do seu travesseiro.`; } },
+  { id: 'bicicleta', min: 5, max: 10, p: 0.3, once: true,
+    run: () => ({ titulo: '🚲 Sem rodinhas', texto: 'Tiraram as rodinhas da sua bicicleta. Hora de tentar?',
+      opcoes: [
+        { t: 'Tentar!', f: () => P(0.7) ? (mod({ feliz: 7 }), 'Você saiu pedalando sozinho(a) pela rua!') : (mod({ saude: -5, feliz: -2 }), 'Você caiu e ralou os dois joelhos. Amanhã tem mais.') },
+        { t: 'Deixar pra depois', f: () => 'Você guardou a bicicleta e foi ver desenho.' },
+      ] }) },
+  { id: 'apelido', min: 8, max: 14, p: 0.08,
+    run: () => { const ap = pick(['Batatinha', 'Girafa', 'Pernalonga', 'Professor', 'Chiclete', 'Foguete']);
+      return { titulo: '🏷️ Apelido novo', texto: `A turma começou a te chamar de "${ap}".`,
+        opcoes: [
+          { t: 'Rir junto', f: () => (mod({ feliz: 2 }), `Você abraçou o apelido. Agora todo mundo te chama de ${ap} com carinho.`) },
+          { t: 'Ficar bravo(a)', f: () => (mod({ feliz: -4 }), 'Você ficou bravo(a) e o apelido pegou ainda mais.') },
+        ] }; } },
+  { id: 'olimpiada', min: 10, max: 17, p: 0.07, cond: (v) => v.escola && V.st.intel > 55,
+    run: (v) => { v.edu.nota = clamp(v.edu.nota + 5); mod({ intel: 3, feliz: 6 }); return `🥇 Você ganhou medalha de ${pick(['ouro', 'prata', 'bronze'])} na olimpíada de matemática!`; } },
+  { id: 'carteira', min: 10, max: 90, p: 0.04,
+    run: () => { const x = R(5, 60) * 10; return { titulo: '👛 Carteira perdida', texto: `Você achou uma carteira com ${fmt(x)} e um documento dentro.`,
+      opcoes: [
+        { t: 'Devolver ao dono', f: () => { karma(8); mod({ feliz: 3 }); if (P(0.3 + sorte())) { const rec = Math.round(x / 2); din(rec); return `O dono ficou tão feliz que te deu ${fmt(rec)} de recompensa.`; } return 'O dono agradeceu emocionado.'; } },
+        { t: 'Ficar com o dinheiro', f: () => { din(x); karma(-8); return `Você embolsou ${fmt(x)}. A consciência pesou um pouquinho.`; } },
+      ] }; } },
+  { id: 'aluno_novo', min: 7, max: 15, p: 0.07, cond: (v) => v.escola,
+    run: () => { const n = nomeAleatorio(); return { titulo: '🧒 Aluno novo', texto: `${n} chegou na escola e passa o recreio sozinho(a).`,
+      opcoes: [
+        { t: 'Chamar pra brincar', f: () => { karma(4); novaPessoa('amigo', { nome: n, idadeBase: V.idade, rel: R(60, 85) }); return `Você e ${n} viraram unha e carne.`; } },
+        { t: 'Deixar quieto', f: () => 'Você continuou com sua turma de sempre.' },
+      ] }; } },
+  { id: 'teatro', min: 9, max: 16, p: 0.06, cond: (v) => v.escola,
+    run: () => ({ titulo: '🎭 Peça da escola', texto: 'Vai ter peça de teatro no fim do ano.',
+      opcoes: [
+        { t: 'Pegar o papel principal', f: () => P(0.5 + V.st.beleza / 300) ? (mod({ feliz: 8 }), 'Você arrasou e foi aplaudido(a) de pé!') : (mod({ feliz: -5 }), 'Você esqueceu a fala no meio da cena. A plateia riu (de você).') },
+        { t: 'Ser a árvore', f: () => (mod({ feliz: 1 }), 'Você foi a árvore mais convincente da história da escola.') },
+      ] }) },
+  // ---------- adolescência
+  { id: 'beijo', min: 13, max: 17, p: 0.3, once: true, cond: () => parceiro(), run: () => { mod({ feliz: 7 }); return `Você deu seu primeiro beijo em ${parceiro().nome}. O coração quase saiu pela boca.`; } },
+  { id: 'tela', min: 12, max: 30, p: 0.06,
+    run: () => { if (V.idade < 18) { pais().forEach((p) => (p.rel = clamp(p.rel - 2))); return 'Você deixou o celular cair e a tela trincou. Seus pais não gostaram nada.'; } const x = Math.min(R(3, 9) * 100, Math.max(0, V.dinheiro)); din(-x); return `A tela do seu celular trincou. A troca custou ${fmt(x)}.`; } },
+  { id: 'cabelo', min: 13, max: 25, p: 0.07,
+    run: () => ({ titulo: '💇 Visual novo', texto: 'Bateu vontade de pintar o cabelo de azul.',
+      opcoes: [
+        { t: 'Pintar!', f: () => { const d = R(-6, 7); mod({ beleza: d, feliz: 3 }); return d >= 0 ? 'Ficou incrível! Todo mundo comentou.' : 'Ficou meio verde-piscina... mas você está assumindo.'; } },
+        { t: 'Melhor não', f: () => 'Você ficou com o visual de sempre.' },
+      ] }) },
+  { id: 'enem', min: 17, max: 17, p: 0.9, once: true, cond: (v) => v.escola === 'medio',
+    run: (v) => { const bom = P(0.25 + V.st.intel / 130 + v.edu.nota / 300); v.edu.nota = clamp(v.edu.nota + (bom ? 10 : -3)); mod({ feliz: bom ? 6 : -3 }); return bom ? '📝 Você fez o ENEM e tirou uma nota excelente!' : '📝 Você fez o ENEM. A redação podia ter sido melhor.'; } },
+  { id: 'banda', min: 14, max: 22, p: 0.05,
+    run: () => ({ titulo: '🎸 Banda de garagem', texto: 'Seus amigos querem montar uma banda e precisam de você.',
+      opcoes: [
+        { t: 'Bora!', f: () => { mod({ feliz: 6 }); if (P(0.05)) { V.fama = clamp(V.fama + 15); return 'A banda viralizou com uma música sobre a cantina da escola!'; } return `A banda "${pick(['Os Desafinados', 'Pastel de Vento', 'Garagem 404', 'Café Sem Açúcar'])}" fez três shows e acabou. Valeu a pena.`; } },
+        { t: 'Não tenho ritmo', f: () => 'Você foi ao primeiro show como fã.' },
+      ] }) },
+  // ---------- faculdade
+  { id: 'trote', min: 17, max: 40, p: 0.7, cond: (v) => v.edu.facul && v.edu.facul.ano === 0 && !v.feitos.includes('trote'), once: true,
+    run: () => { const a = novaPessoa('amigo', { idadeBase: V.idade }); mod({ feliz: 2 }); return `No trote da faculdade você foi pintado(a) dos pés à cabeça e conheceu ${a.nome}.`; } },
+  { id: 'tcc', min: 18, max: 60, p: 0.8, cond: (v) => v.edu.facul && v.edu.facul.ano === cursoPorId(v.edu.facul.curso).anos - 1,
+    run: (v) => ({ titulo: '📚 TCC', texto: 'Último ano: hora de entregar o trabalho de conclusão de curso.',
+      opcoes: [
+        { t: 'Fazer com capricho', f: () => (mod({ intel: 3, feliz: -3 }), 'Você caprichou e a banca elogiou.') },
+        { t: 'Fazer na véspera', f: () => P(0.5) ? 'Você virou a noite e, milagrosamente, passou.' : (v.edu.facul && (v.edu.facul.ano = Math.max(0, v.edu.facul.ano - 1)), mod({ feliz: -6 }), 'A banca reprovou seu TCC. Mais um ano de faculdade.') },
+      ] }) },
+  { id: 'intercambio', min: 18, max: 35, p: 0.05, cond: (v) => v.edu.facul,
+    run: () => ({ titulo: '🌍 Intercâmbio', texto: 'Abriu uma vaga de intercâmbio de 6 meses no exterior por R$ 25.000.',
+      opcoes: [
+        { t: 'Ir', off: V.dinheiro < 25000, f: () => { din(-25000); mod({ intel: 6, feliz: 10 }); return `Você passou 6 meses em ${pick(['Dublin', 'Toronto', 'Coimbra', 'Melbourne', 'Madri'])} e voltou falando outra língua.`; } },
+        { t: 'Ficar', f: () => 'Você ficou e acompanhou os stories de quem foi.' },
+      ] }) },
+  { id: 'republica', min: 18, max: 28, p: 0.1, cond: (v) => v.edu.facul, run: () => { mod({ feliz: 4, saude: -2 }); return 'A festa na república durou três dias. Ninguém sabe de quem era o sofá.'; } },
+  // ---------- trabalho
+  { id: 'chefe', min: 16, max: 80, p: 0.08, cond: (v) => v.trab,
+    run: (v) => ({ titulo: '😤 Chefe estressado', texto: 'Seu chefe gritou com você na frente de todo mundo por um erro que nem foi seu.',
+      opcoes: [
+        { t: 'Responder à altura', f: () => P(0.4) ? (v.trab && (v.trab.desemp = clamp(v.trab.desemp + 5)), 'Ele pediu desculpas e passou a te respeitar.') : (v.trab && (v.trab.desemp = clamp(v.trab.desemp - 20)), 'Péssima ideia. Você ficou marcado(a) na empresa.') },
+        { t: 'Engolir em seco', f: () => (mod({ feliz: -4 }), 'Você engoliu, mas chegou em casa com dor de cabeça.') },
+      ] }) },
+  { id: 'ideia', min: 18, max: 70, p: 0.05, cond: (v) => v.trab,
+    run: (v) => ({ titulo: '💡 Ideia roubada', texto: 'Um colega apresentou sua ideia na reunião como se fosse dele.',
+      opcoes: [
+        { t: 'Falar com o RH', f: () => P(0.6) ? (v.trab && (v.trab.desemp = clamp(v.trab.desemp + 10)), 'O RH viu seus e-mails e te deu o crédito.') : (v.trab && (v.trab.desemp = clamp(v.trab.desemp - 5)), 'Ficou sua palavra contra a dele.') },
+        { t: 'Deixar pra lá', f: () => (mod({ feliz: -5 }), karma(1), 'Você deixou pra lá. O universo anotou.') },
+      ] }) },
+  { id: 'confra', min: 18, max: 75, p: 0.12, cond: (v) => v.trab,
+    run: (v) => ({ titulo: '🎤 Festa da firma', texto: 'Tem karaokê na confraternização da empresa.',
+      opcoes: [
+        { t: 'Soltar a voz', f: () => { mod({ feliz: 6 }); if (P(0.3)) { v.trab && (v.trab.desemp = clamp(v.trab.desemp - 4)); return 'Seu vídeo cantando virou figurinha no grupo da empresa.'; } return 'Você cantou e foi o sucesso da noite.'; } },
+        { t: 'Ir embora cedo', f: () => 'Você comeu uns salgadinhos e saiu à francesa.' },
+      ] }) },
+  { id: 'home', min: 18, max: 70, p: 0.05, cond: (v) => v.trab && ['dev', 'gestor', 'advogado', 'engenheiro'].includes(v.trab.id), run: () => { mod({ feliz: 6 }); return 'Sua empresa liberou o home office. Adeus, trânsito!'; } },
+  { id: 'burnout', min: 20, max: 70, p: 0.05, cond: (v) => v.trab && V.st.feliz < 45,
+    run: (v) => ({ titulo: '🔥 No limite', texto: 'Você está exausto(a) e sem vontade de levantar da cama.',
+      opcoes: [
+        { t: 'Tirar férias', f: () => { mod({ feliz: 10, saude: 3 }); v.trab && (v.trab.desemp = clamp(v.trab.desemp - 5)); return 'As férias recarregaram suas energias.'; } },
+        { t: 'Aguentar firme', f: () => (mod({ saude: -8, feliz: -6 }), 'Você seguiu no automático. Seu corpo cobrou.') },
+      ] }) },
+  { id: 'propina', min: 20, max: 75, p: 0.04, cond: (v) => v.trab && ['policia', 'advogado', 'gestor', 'engenheiro'].includes(v.trab.id),
+    run: (v) => ({ titulo: '💼 Proposta indecente', texto: 'Alguém te ofereceu R$ 50.000 por fora para "fazer vista grossa".',
+      opcoes: [
+        { t: 'Aceitar', ruim: true, f: () => { din(50000); karma(-15); if (P(0.25)) { din(-80000); V.trab = null; mod({ feliz: -20 }); return 'Você foi descoberto(a)! Demissão e multa de R$ 80.000.'; } return 'Você pegou o dinheiro. Dorme mal desde então.'; } },
+        { t: 'Recusar e denunciar', f: () => { karma(8); v.trab && (v.trab.desemp = clamp(v.trab.desemp + 6)); return 'Você recusou e denunciou. Ganhou respeito na empresa.'; } },
+      ] }) },
+  // ---------- casamento e filhos
+  { id: 'bodas', min: 20, max: 99, p: 0.15, cond: () => { const p = parceiro(); return p && p.tipo === 'conjuge'; },
+    run: () => { const p = parceiro(); return { titulo: '🥂 Aniversário de casamento', texto: `Hoje faz mais um ano de casados com ${p.nome}.`,
+      opcoes: [
+        { t: 'Jantar romântico (R$ 400)', f: () => { din(-400); p.rel = clamp(p.rel + 10); mod({ feliz: 4 }); return `${p.nome} amou a surpresa.`; } },
+        { t: 'Esquecer a data', f: () => { p.rel = clamp(p.rel - 12); return `Você esqueceu. ${p.nome} não esqueceu que você esqueceu.`; } },
+      ] }; } },
+  { id: 'sogra', min: 22, max: 80, p: 0.06, cond: () => { const p = parceiro(); return p && p.tipo === 'conjuge'; },
+    run: () => { const p = parceiro(); return { titulo: '🧳 Visita longa', texto: `A mãe de ${p.nome} quer passar uns meses morando com vocês.`,
+      opcoes: [
+        { t: 'Aceitar', f: () => { p.rel = clamp(p.rel + 10); karma(3); mod({ feliz: -5 }); return 'A sogra chegou com 4 malas e uma opinião sobre tudo.'; } },
+        { t: 'Recusar', f: () => { p.rel = clamp(p.rel - 10); return `${p.nome} ficou magoado(a).`; } },
+      ] }; } },
+  { id: 'birra', min: 18, max: 99, p: 0.1, cond: () => vivos('filho').some((f) => f.idade >= 2 && f.idade <= 6),
+    run: () => { const f = pick(vivos('filho').filter((x) => x.idade >= 2 && x.idade <= 6)); mod({ feliz: -2 }); return `${f.nome} se jogou no chão do mercado porque queria um pacote de bolacha.`; } },
+  { id: 'filho_festa', min: 28, max: 99, p: 0.1, cond: () => vivos('filho').some((f) => f.idade >= 13 && f.idade <= 17),
+    run: () => { const f = pick(vivos('filho').filter((x) => x.idade >= 13 && x.idade <= 17)); return { titulo: '🎉 Pedido de festa', texto: `${f.nome} quer ir numa festa até as 3 da manhã.`,
+      opcoes: [
+        { t: 'Deixar', f: () => { f.rel = clamp(f.rel + 8); if (P(0.2)) { mod({ feliz: -5 }); return `${f.nome} voltou às 6 da manhã sem celular.`; } return `${f.nome} voltou na hora combinada e te contou tudo.`; } },
+        { t: 'Proibir', f: () => { f.rel = clamp(f.rel - 8); return `${f.nome} bateu a porta do quarto com força.`; } },
+      ] }; } },
+  { id: 'facul_filho', min: 35, max: 99, p: 0.1, cond: () => V.dinheiro > 20000 && vivos('filho').some((f) => f.idade >= 18 && f.idade <= 22),
+    run: () => { const f = pick(vivos('filho').filter((x) => x.idade >= 18 && x.idade <= 22)); return { titulo: '🎓 Faculdade do filho', texto: `${f.nome} passou numa faculdade particular e pediu ajuda: R$ 20.000.`,
+      opcoes: [
+        { t: 'Pagar', f: () => { din(-20000); f.rel = clamp(f.rel + 15); karma(3); return `Você pagou. ${f.nome} prometeu te dar orgulho.`; } },
+        { t: 'Não dá', f: () => { f.rel = clamp(f.rel - 6); return `${f.nome} vai ter que trabalhar e estudar.`; } },
+      ] }; } },
+  { id: 'negocio_filho', min: 45, max: 99, p: 0.06, cond: () => V.dinheiro > 30000 && vivos('filho').some((f) => f.idade >= 24),
+    run: () => { const f = pick(vivos('filho').filter((x) => x.idade >= 24)); const neg = pick(['uma hamburgueria', 'um pet shop', 'uma loja de açaí', 'uma startup de aplicativo']);
+      return { titulo: '💼 Sociedade em família', texto: `${f.nome} quer R$ 30.000 emprestados para abrir ${neg}.`,
+        opcoes: [
+          { t: 'Emprestar', f: () => { din(-30000); f.rel = clamp(f.rel + 10); if (P(0.4 + sorte())) { din(60000); return `${neg[0].toUpperCase() + neg.slice(1)} deu certo! ${f.nome} te devolveu o dobro.`; } return `${neg[0].toUpperCase() + neg.slice(1)} fechou em um ano. O dinheiro não voltou.`; } },
+          { t: 'Negar', f: () => { f.rel = clamp(f.rel - 8); return `${f.nome} ficou chateado(a), mas entendeu.`; } },
+        ] }; } },
+  // ---------- velhice
+  { id: 'visita_netos', min: 55, max: 120, p: 0.2, cond: () => vivos('neto').length, run: () => { mod({ feliz: 6 }); return `Seus netos passaram o domingo com você e comeram todo o ${pick(['bolo de fubá', 'pudim', 'pão de queijo', 'macarrão'])}.`; } },
+  { id: 'bingo', min: 62, max: 120, p: 0.1, run: () => { const x = R(5, 50) * 10; din(x); mod({ feliz: 4 }); return `Você gritou BINGO! no salão da igreja e levou ${fmt(x)}.`; } },
+  { id: 'golpe', min: 58, max: 120, p: 0.08, cond: () => V.dinheiro > 3000,
+    run: () => ({ titulo: '📱 Número novo?', texto: '"Oi, sou eu, troquei de número. Pode me fazer um Pix de R$ 3.000 urgente?"',
+      opcoes: [
+        { t: 'Mandar o Pix', ruim: true, f: () => { din(-3000); mod({ feliz: -6 }); return 'Era golpe. O dinheiro sumiu.'; } },
+        { t: 'Ligar para confirmar', f: () => (mod({ feliz: 2 }), 'Você ligou para o número antigo e descobriu o golpe. Esperto(a)!') },
+      ] }) },
+  { id: 'figurinha', min: 65, max: 120, p: 0.08, once: true, run: () => { mod({ feliz: 4, intel: 1 }); return 'Você aprendeu a mandar figurinhas no celular e agora manda bom dia com flores para todo mundo.'; } },
+  { id: 'memorias', min: 68, max: 120, p: 0.07, once: true,
+    run: () => ({ titulo: '✍️ Memórias', texto: 'Você tem tanta história pra contar... Que tal escrever um livro?',
+      opcoes: [
+        { t: 'Escrever', f: () => { mod({ intel: 2, feliz: 5 }); if (P(0.1 + sorte())) { const x = R(50, 300) * 1000; din(x); V.fama = clamp(V.fama + 10); return `Seu livro virou best-seller e rendeu ${fmt(x)}!`; } return 'Você escreveu o livro e deu de presente para a família inteira.'; } },
+        { t: 'Deixar pra lá', f: () => 'As histórias ficam para os almoços de domingo.' },
+      ] }) },
+  // ---------- qualquer idade
+  { id: 'sangue', min: 18, max: 65, p: 0.05,
+    run: () => ({ titulo: '🩸 Campanha de doação', texto: 'O hemocentro está com o estoque baixo.',
+      opcoes: [
+        { t: 'Doar sangue', f: () => { karma(6); mod({ saude: -1, feliz: 3 }); return 'Você doou sangue e ganhou um suco e um biscoito.'; } },
+        { t: 'Hoje não', f: () => 'Fica pra próxima.' },
+      ] }) },
+  { id: 'vizinho', min: 18, max: 99, p: 0.07,
+    run: () => ({ titulo: '🔊 Vizinho barulhento', texto: 'O vizinho está com o som no último volume às 2 da manhã.',
+      opcoes: [
+        { t: 'Reclamar', f: () => P(0.6) ? 'Ele pediu desculpas e abaixou o som.' : (mod({ feliz: -4 }), 'Ele aumentou o volume.') },
+        { t: 'Entrar na festa', f: () => { const a = novaPessoa('amigo', { idadeBase: V.idade }); mod({ feliz: 4, saude: -1 }); return `Você entrou na festa e fez amizade com ${a.nome}.`; } },
+      ] }) },
+  { id: 'travessia', min: 10, max: 80, p: 0.05,
+    run: () => ({ titulo: '🚸 Na faixa', texto: 'Uma senhora com sacolas pesadas está com dificuldade para atravessar a rua.',
+      opcoes: [
+        { t: 'Ajudar', f: () => (karma(5), mod({ feliz: 2 }), 'Você ajudou e ganhou um "Deus te abençoe".') },
+        { t: 'Seguir caminho', f: () => (karma(-2), 'Você estava com pressa.') },
+      ] }) },
+];
+
+// Frases de ano tranquilo (quando nada acontece)
+const ANO_CALMO = [
+  'Foi um ano tranquilo.', 'Nada de especial aconteceu este ano.', 'O ano passou voando.',
+  'Você passou muito tempo assistindo séries.', 'Um ano comum, sem grandes surpresas.',
+];
+
+// ---------- Conquistas (valem para todas as vidas do aparelho)
+const CONQUISTAS = [
+  { id: 'centenario', icone: '🎂', nome: 'Centenário', desc: 'Chegar aos 100 anos', teste: (v) => v.idade >= 100 },
+  { id: 'milionario', icone: '💰', nome: 'Milionário', desc: 'Ter R$ 1 milhão de patrimônio', teste: () => patrimonio() >= 1e6 },
+  { id: 'magnata', icone: '🤑', nome: 'Magnata', desc: 'Ter R$ 10 milhões de patrimônio', teste: () => patrimonio() >= 1e7 },
+  { id: 'familia', icone: '👨‍👩‍👧‍👦', nome: 'Casa cheia', desc: 'Ter 3 filhos ou mais', teste: (v) => v.pessoas.filter((p) => p.tipo === 'filho').length >= 3 },
+  { id: 'avo', icone: '👵', nome: 'Vovó / Vovô', desc: 'Ganhar um neto', teste: (v) => v.pessoas.some((p) => p.tipo === 'neto') },
+  { id: 'casou', icone: '💍', nome: 'Felizes para sempre', desc: 'Casar', teste: (v) => v.pessoas.some((p) => p.tipo === 'conjuge') },
+  { id: 'doutor', icone: '🥼', nome: 'Doutor(a)', desc: 'Formar em Medicina', teste: (v) => v.edu.cursos.includes('med') },
+  { id: 'dois_cursos', icone: '🎓', nome: 'Eterno estudante', desc: 'Formar em 2 cursos', teste: (v) => v.edu.cursos.length >= 2 },
+  { id: 'ceo', icone: '🏢', nome: 'Manda-chuva', desc: 'Virar CEO', teste: (v) => v.trab && v.trab.cargo === 'CEO' },
+  { id: 'topo', icone: '🧗', nome: 'Topo da carreira', desc: 'Chegar ao último cargo de qualquer carreira', teste: (v) => v.trab && v.trab.nivel === empregoPorId(v.trab.id).cargos.length - 1 && empregoPorId(v.trab.id).cargos.length > 1 },
+  { id: 'loteria', icone: '🎟️', nome: 'Sortudo(a)', desc: 'Ganhar na loteria', teste: (v) => v.marcos.loteria },
+  { id: 'viajante', icone: '✈️', nome: 'Mochileiro(a)', desc: 'Fazer 5 viagens', teste: (v) => v.marcos.viagens >= 5 },
+  { id: 'bichos', icone: '🐾', nome: 'Protetor(a) dos bichos', desc: 'Adotar 3 animais', teste: (v) => v.marcos.pets >= 3 },
+  { id: 'santo', icone: '😇', nome: 'Coração de ouro', desc: 'Chegar a um karma altíssimo', teste: (v) => v.karma >= 90 },
+  { id: 'fundo', icone: '🕳️', nome: 'Fundo do poço', desc: 'Ficar com R$ 50 mil de dívida', teste: (v) => v.dinheiro <= -50000 },
+  { id: 'dinastia', icone: '🌳', nome: 'Dinastia', desc: 'Jogar a 3ª geração da família', teste: (v) => (v.geracao || 1) >= 3 },
+  { id: 'aposentado', icone: '🏖️', nome: 'Missão cumprida', desc: 'Se aposentar', teste: (v) => v.aposentado },
+];

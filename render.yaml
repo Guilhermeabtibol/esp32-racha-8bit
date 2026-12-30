@@ -1,0 +1,14 @@
+# Blueprint do Render: site estático gratuito (não "dorme")
+services:
+  - type: web
+    name: outra-vida
+    runtime: static
+    buildCommand: echo "Sem build: arquivos estaticos em public/"
+    staticPublishPath: ./public
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

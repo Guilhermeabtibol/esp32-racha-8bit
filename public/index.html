@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="padrao" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Outra Vida</title>
+  <meta name="description" content="Simulador de vida: nasça, estude, trabalhe, ame e envelheça, um ano por toque. Funciona offline.">
+  <meta name="theme-color" content="#eef3f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Outra Vida">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <script>
+    // Aplica tema e modo salvos antes de desenhar a página (evita piscar)
+    try {
+      var st = (JSON.parse(localStorage.getItem('outra-vida:v1')) || {}).settings || {};
+      document.documentElement.dataset.theme = st.theme || 'padrao';
+      document.documentElement.dataset.mode = st.mode || 'light';
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar hidden">
+    <div class="who">
+      <span id="hAv" class="hav">👶</span>
+      <div><b id="hNome"></b><small id="hSub"></small></div>
+    </div>
+    <b id="hDin" class="money"></b>
+    <button id="modeBtn" class="icon-btn" aria-label="Alternar modo claro ou escuro">☀️</button>
+    <button id="cfgBtn" class="icon-btn" aria-label="Ajustes">⚙️</button>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="tabbar hidden">
+    <button data-tab="vida"><span>📖</span>Vida</button>
+    <button data-tab="carreira"><span>💼</span>Carreira</button>
+    <button id="ageBtn" class="age" aria-label="Envelhecer um ano"><span>＋</span>1 ano</button>
+    <button data-tab="pessoas"><span>👪</span>Pessoas</button>
+    <button data-tab="bens"><span>🏠</span>Bens</button>
+    <button data-tab="fazer"><span>🎯</span>Fazer</button>
+  </nav>
+
+  <div id="modal" class="modal hidden"></div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // feedback visual ao tocar em "+1 ano"
+    (function () {
+      var b = document.getElementById('ageBtn');
+      b.addEventListener('click', function () { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); });
+    })();
+  </script>
+</body>
+</html>
