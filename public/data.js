@@ -65,15 +65,53 @@ const EMPREGOS = [
   { id: 'gestor',    nome: 'Empresa', icone: '📈', idade: [22, 99], form: 3, curso: 'adm',
     cargos: [['Analista', 55000], ['Coordenador', 90000], ['Gerente', 150000], ['Diretor', 280000], ['CEO', 700000]] },
 ];
-const empregoPorId = (id) => EMPREGOS.find((e) => e.id === id);
+const empregoPorId = (id) => EMPREGOS.find((e) => e.id === id) || CONCURSOS.find((c) => c.id === id);
+
+// ---------- Concursos públicos
+// dif: dificuldade da prova. cargos sobem por tempo de serviço (a cada 5 anos).
+const CONCURSOS = [
+  { id: 'agadm',    nome: 'Prefeitura (agente administrativo)', icone: '🏛️', form: 2, idade: 18, dif: 30, taxa: 80,
+    cargos: [['Agente administrativo', 38000], ['Agente administrativo II', 45000], ['Agente administrativo III', 53000], ['Agente administrativo especial', 62000]] },
+  { id: 'inss',     nome: 'INSS', icone: '📑', form: 2, idade: 18, dif: 45, taxa: 85,
+    cargos: [['Técnico do Seguro Social', 62000], ['Técnico do Seguro Social II', 72000], ['Técnico do Seguro Social III', 84000], ['Técnico especial', 98000]] },
+  { id: 'profpub',  nome: 'Rede pública de ensino', icone: '🍎', form: 3, curso: 'ped', idade: 21, dif: 35, taxa: 90,
+    cargos: [['Professor da rede pública', 58000], ['Professor nível II', 68000], ['Professor nível III', 80000], ['Professor titular', 95000]] },
+  { id: 'medsus',   nome: 'SUS (médico concursado)', icone: '🏥', form: 3, curso: 'med', idade: 24, dif: 50, taxa: 150,
+    cargos: [['Médico do SUS', 180000], ['Médico do SUS II', 210000], ['Médico do SUS III', 240000], ['Médico do SUS especial', 270000]] },
+  { id: 'pf',       nome: 'Polícia Federal', icone: '🕵️', form: 3, idade: 18, dif: 62, taxa: 180, saude: 55,
+    cargos: [['Agente da Polícia Federal', 160000], ['Agente de 2ª classe', 185000], ['Agente de 1ª classe', 210000], ['Agente especial', 240000]] },
+  { id: 'anjud',    nome: 'Tribunal (analista judiciário)', icone: '📚', form: 3, curso: 'dir', idade: 21, dif: 60, taxa: 130,
+    cargos: [['Analista judiciário', 170000], ['Analista judiciário B', 195000], ['Analista judiciário C', 220000], ['Analista judiciário sênior', 250000]] },
+  { id: 'delegado', nome: 'Polícia Civil (delegado)', icone: '🚔', form: 3, curso: 'dir', idade: 22, dif: 70, taxa: 200, saude: 50,
+    cargos: [['Delegado de 3ª classe', 240000], ['Delegado de 2ª classe', 280000], ['Delegado de 1ª classe', 320000], ['Delegado especial', 360000]] },
+  { id: 'auditor',  nome: 'Receita Federal (auditor fiscal)', icone: '🧾', form: 3, idade: 21, dif: 80, taxa: 200,
+    cargos: [['Auditor fiscal', 290000], ['Auditor fiscal B', 320000], ['Auditor fiscal A', 350000], ['Auditor fiscal especial', 390000]] },
+  { id: 'juiz',     nome: 'Magistratura (juiz)', icone: '⚖️', form: 3, curso: 'dir', idade: 25, dif: 88, taxa: 250,
+    cargos: [['Juiz substituto', 380000], ['Juiz de direito', 420000], ['Juiz de entrância final', 460000], ['Desembargador', 500000]] },
+];
+const concursoPorId = (id) => CONCURSOS.find((c) => c.id === id);
+
+// ---------- Pós-graduação (exige faculdade; ajuda nas promoções)
+const POS = [
+  { id: 'espec',    nome: 'Especialização', anos: 1, custo: 16000 },
+  { id: 'mba',      nome: 'MBA em Gestão', anos: 2, custo: 28000 },
+  { id: 'mestrado', nome: 'Mestrado', anos: 2, custo: 0, dif: 60 },
+];
+const posPorId = (id) => POS.find((x) => x.id === id);
 
 // ---------- Veículos
+// cat: categoria da CNH exigida (A = moto, B = carro)
 const VEICULOS = [
-  { id: 'moto',    nome: 'Moto 160cc',        icone: '🏍️', preco: 17000 },
-  { id: 'popular', nome: 'Carro popular',     icone: '🚗', preco: 72000 },
-  { id: 'sedan',   nome: 'Sedã',              icone: '🚙', preco: 145000 },
-  { id: 'suv',     nome: 'SUV',               icone: '🚐', preco: 240000 },
-  { id: 'luxo',    nome: 'Carro de luxo',     icone: '🏎️', preco: 650000 },
+  { id: 'moto_usada', nome: 'Moto usada 125cc',  icone: '🛵', preco: 7000,   cat: 'A' },
+  { id: 'moto',       nome: 'Moto 160cc',        icone: '🏍️', preco: 17000,  cat: 'A' },
+  { id: 'moto_esp',   nome: 'Moto esportiva',    icone: '🏍️', preco: 65000,  cat: 'A' },
+  { id: 'usado',      nome: 'Carro usado (2012)', icone: '🚘', preco: 28000,  cat: 'B' },
+  { id: 'popular',    nome: 'Carro popular 0 km', icone: '🚗', preco: 72000,  cat: 'B' },
+  { id: 'sedan',      nome: 'Sedã',              icone: '🚙', preco: 145000, cat: 'B' },
+  { id: 'suv',        nome: 'SUV',               icone: '🚐', preco: 240000, cat: 'B' },
+  { id: 'picape',     nome: 'Picape',            icone: '🛻', preco: 280000, cat: 'B' },
+  { id: 'esportivo',  nome: 'Esportivo',         icone: '🏎️', preco: 420000, cat: 'B' },
+  { id: 'luxo',       nome: 'Carro de luxo',     icone: '🚖', preco: 650000, cat: 'B' },
 ];
 
 // ---------- Imóveis
@@ -85,7 +123,55 @@ const IMOVEIS = [
   { id: 'mansao', nome: 'Mansão', icone: '🏰', preco: 4500000 },
 ];
 
-// ---------- Doenças
+// ---------- Imóveis comerciais (só para alugar)
+const IMOVEIS_COM = [
+  { id: 'sala',   nome: 'Sala comercial', icone: '🏬', preco: 320000, com: true },
+  { id: 'loja',   nome: 'Loja de rua', icone: '🏪', preco: 650000, com: true },
+  { id: 'galpao', nome: 'Galpão logístico', icone: '🏭', preco: 1800000, com: true },
+];
+const imovelInfo = (id) => IMOVEIS.find((x) => x.id === id) || IMOVEIS_COM.find((x) => x.id === id);
+
+// ---------- Negócio próprio
+// abertura: custo de abrir. fat: faturamento anual base por unidade. margem: lucro sobre o faturamento.
+// risco: chance de um ano ruim. func: funcionários ideais por unidade. curso: formação que ajuda (+15%).
+const NEGOCIOS = [
+  { id: 'foodtruck',   nome: 'Food truck',             icone: '🚚', abertura: 60000,   fat: 190000,  margem: 0.18, risco: 0.12, func: 2 },
+  { id: 'barbearia',   nome: 'Salão / barbearia',      icone: '💈', abertura: 80000,   fat: 260000,  margem: 0.22, risco: 0.08, func: 3 },
+  { id: 'agencia',     nome: 'Agência digital',        icone: '📱', abertura: 90000,   fat: 340000,  margem: 0.22, risco: 0.15, func: 4, curso: 'adm' },
+  { id: 'lanchonete',  nome: 'Lanchonete',             icone: '🍔', abertura: 150000,  fat: 420000,  margem: 0.15, risco: 0.12, func: 5 },
+  { id: 'oficina',     nome: 'Oficina mecânica',       icone: '🔧', abertura: 180000,  fat: 520000,  margem: 0.18, risco: 0.08, func: 4, curso: 'eng' },
+  { id: 'roupas',      nome: 'Loja de roupas',         icone: '👗', abertura: 200000,  fat: 600000,  margem: 0.14, risco: 0.14, func: 4 },
+  { id: 'startup',     nome: 'Startup de tecnologia',  icone: '💻', abertura: 250000,  fat: 520000,  margem: 0.25, risco: 0.30, func: 6, curso: 'comp' },
+  { id: 'padaria',     nome: 'Padaria',                icone: '🥖', abertura: 280000,  fat: 900000,  margem: 0.12, risco: 0.08, func: 8 },
+  { id: 'academia',    nome: 'Academia',               icone: '🏋️', abertura: 350000,  fat: 700000,  margem: 0.17, risco: 0.12, func: 6, curso: 'edf' },
+  { id: 'franquia',    nome: 'Franquia de açaí',       icone: '🍧', abertura: 400000,  fat: 1100000, margem: 0.12, risco: 0.05, func: 7 },
+  { id: 'construtora', nome: 'Construtora',            icone: '🏗️', abertura: 1500000, fat: 5000000, margem: 0.10, risco: 0.20, func: 25, curso: 'eng' },
+];
+const negocioPorId = (id) => NEGOCIOS.find((n) => n.id === id);
+const DEDICACAO = {
+  total:    { nome: '100% na empresa', desc: 'Você é o gestor: melhor resultado, mas cansa e não dá para ter emprego.', fator: 1.12 },
+  parcial:  { nome: 'Parcial', desc: 'Divide o tempo com um emprego. Resultado médio.', fator: 0.97 },
+  distante: { nome: 'Distante', desc: 'Um gerente toca o dia a dia (salário de R$ 80 mil/ano por unidade). Mais livre, mais risco.', fator: 0.82 },
+};
+
+// ---------- Investimentos (bolsa, renda fixa, FIIs, cripto)
+// ret: retorno médio de preço ao ano. vol: volatilidade. beta: quanto sente o humor do mercado. div: dividendos/renda ao ano.
+const ATIVOS = [
+  { id: 'poupanca', grupo: 'Renda fixa', nome: 'Poupança',              icone: '🐷', fixo: 0.04 },
+  { id: 'selic',    grupo: 'Renda fixa', nome: 'Tesouro Selic / CDB',   icone: '🏦', fixo: 0.065 },
+  { id: 'ipca',     grupo: 'Renda fixa', nome: 'Tesouro IPCA+ longo',   icone: '📜', fixo: 0.07, vol: 0.04, beta: 0.15 },
+  { id: 'capi3',    grupo: 'Bolsa',      nome: 'Banco Capivara (CAPI3)', icone: '🏛️', ret: 0.015, vol: 0.20, beta: 1.0, div: 0.055 },
+  { id: 'ipe3',     grupo: 'Bolsa',      nome: 'Lojas Ipê (IPEE3)',      icone: '🛒', ret: 0.05, vol: 0.35, beta: 1.3, div: 0.02 },
+  { id: 'cerr3',    grupo: 'Bolsa',      nome: 'Energia Cerrado (CERR3)', icone: '⚡', ret: 0.005, vol: 0.14, beta: 0.6, div: 0.06 },
+  { id: 'tuca3',    grupo: 'Bolsa',      nome: 'Tucano Tech (TUCA3)',     icone: '🦜', ret: 0.08, vol: 0.40, beta: 1.5, div: 0 },
+  { id: 'serr3',    grupo: 'Bolsa',      nome: 'Mineração Serra Azul (SERR3)', icone: '⛏️', ret: -0.01, vol: 0.32, beta: 1.1, div: 0.075 },
+  { id: 'etf',      grupo: 'Bolsa',      nome: 'ETF do índice (BOVA)',    icone: '📈', ret: 0.04, vol: 0.18, beta: 1.0, div: 0.03 },
+  { id: 'fiilaj',   grupo: 'Fundos imobiliários', nome: 'FII Lajes Corporativas', icone: '🏢', ret: -0.005, vol: 0.12, beta: 0.5, div: 0.07 },
+  { id: 'fiilog',   grupo: 'Fundos imobiliários', nome: 'FII Galpões Logísticos', icone: '📦', ret: -0.005, vol: 0.13, beta: 0.5, div: 0.075 },
+  { id: 'cripto',   grupo: 'Cripto',     nome: 'Cripto',                 icone: '🪙', cripto: true },
+];
+const ativoPorId = (id) => ATIVOS.find((a) => a.id === id);
+
 const DOENCAS = [
   { id: 'dengue',   nome: 'Dengue',            dano: 12, cura: 0.9, sozinha: 0.7 },
   { id: 'gastrite', nome: 'Gastrite',          dano: 5,  cura: 0.85, sozinha: 0.2 },
@@ -169,7 +255,7 @@ const EVENTOS = [
         ] }; } },
   { id: 'heranca_tio', min: 20, max: 90, p: 0.012, once: true, run: () => { const x = R(10, 200) * 1000; din(x); mod({ feliz: 10 }); return `Um tio distante faleceu e deixou ${fmt(x)} de herança para você.`; } },
   { id: 'acidente', min: 3, max: 99, p: 0.03, run: () => { mod({ saude: -R(6, 14) }); return `Você ${pick(['escorregou no banheiro', 'caiu da escada', 'torceu o tornozelo jogando bola', 'se cortou na cozinha'])}.`; } },
-  { id: 'multa', min: 18, max: 99, p: 0.08, cond: (v) => v.cnh && veiculos().length, run: () => { const x = R(2, 15) * 100; din(-x); return `Você levou uma multa de trânsito de ${fmt(x)}.`; } },
+  { id: 'multa', min: 18, max: 99, p: 0.08, cond: (v) => v.cnh && veiculos().length, run: () => multa(pick([3, 4, 5, 7]), R(13, 30) * 10, pick(['Você estacionou em local proibido', 'Você passou no sinal amarelo-quase-vermelho', 'Você esqueceu de pagar o rodízio', 'Você usou o celular dirigindo'])) },
   { id: 'quebrou', min: 18, max: 99, p: 0.08, cond: () => veiculos().length,
     run: () => { const c = pick(veiculos()); const x = R(8, 60) * 100;
       return { titulo: '🔧 Carro quebrou', texto: `Seu ${c.nome} quebrou no meio da avenida. O conserto custa ${fmt(x)}.`,
@@ -331,7 +417,7 @@ const EVENTOS = [
   { id: 'chefe', min: 16, max: 80, p: 0.08, cond: (v) => v.trab,
     run: (v) => ({ titulo: '😤 Chefe estressado', texto: 'Seu chefe gritou com você na frente de todo mundo por um erro que nem foi seu.',
       opcoes: [
-        { t: 'Responder à altura', f: () => P(0.4) ? (v.trab && (v.trab.desemp = clamp(v.trab.desemp + 5)), 'Ele pediu desculpas e passou a te respeitar.') : (v.trab && (v.trab.desemp = clamp(v.trab.desemp - 20)), 'Péssima ideia. Você ficou marcado(a) na empresa.') },
+        { t: 'Responder à altura', f: () => P(0.4) ? (v.trab && (v.trab.desemp = clamp(v.trab.desemp + 5)), v.trab && v.trab.chefe && (v.trab.chefe.rel = clamp(v.trab.chefe.rel + 5)), 'Ele pediu desculpas e passou a te respeitar.') : (v.trab && (v.trab.desemp = clamp(v.trab.desemp - 20)), v.trab && v.trab.chefe && (v.trab.chefe.rel = clamp(v.trab.chefe.rel - 15)), 'Péssima ideia. Você ficou marcado(a) na empresa.') },
         { t: 'Engolir em seco', f: () => (mod({ feliz: -4 }), 'Você engoliu, mas chegou em casa com dor de cabeça.') },
       ] }) },
   { id: 'ideia', min: 18, max: 70, p: 0.05, cond: (v) => v.trab,
@@ -428,6 +514,112 @@ const EVENTOS = [
         { t: 'Ajudar', f: () => (karma(5), mod({ feliz: 2 }), 'Você ajudou e ganhou um "Deus te abençoe".') },
         { t: 'Seguir caminho', f: () => (karma(-2), 'Você estava com pressa.') },
       ] }) },
+  // ---------- trânsito
+  { id: 'radar', min: 18, max: 90, p: 0.07, cond: () => veiculos().length && V.cnh, run: () => multa(pick([4, 5, 7]), pick([130, 195, 880]), '📸 Um radar te pegou acima da velocidade') },
+  { id: 'flanelinha', min: 18, max: 90, p: 0.06, cond: () => veiculos().length,
+    run: () => ({ titulo: '🅿️ Flanelinha', texto: '"Vai querer que eu olhe o carro, chefia? São dez reais."',
+      opcoes: [
+        { t: 'Pagar R$ 10', f: () => (din(-10), 'O carro ficou inteirinho.') },
+        { t: 'Não precisa', f: () => P(0.3) ? (din(-R(4, 12) * 100), 'Quando você voltou, tinha um risco enorme na porta.') : 'Nada aconteceu. Dessa vez.' },
+      ] }) },
+  { id: 'carona', min: 18, max: 80, p: 0.06, cond: () => veiculos().length && V.cnh,
+    run: () => { const a = vivos('amigo')[0]; return { titulo: '🚗 Carona', texto: `${a ? a.nome : 'Um colega'} pediu carona até o outro lado da cidade, no horário de pico.`,
+      opcoes: [
+        { t: 'Dar carona', f: () => { karma(3); if (a) a.rel = clamp(a.rel + 8); if (V.trab && V.trab.colegas && V.trab.colegas[0]) V.trab.colegas[0].rel = clamp(V.trab.colegas[0].rel + 5); mod({ feliz: -1 }); return 'Uma hora de trânsito, mas a conversa foi boa.'; } },
+        { t: 'Inventar uma desculpa', f: () => (karma(-1), a && (a.rel = clamp(a.rel - 4)), 'Você disse que ia para o lado oposto.') },
+      ] }; } },
+  { id: 'lei_seca', min: 18, max: 80, p: 0.05, cond: () => veiculos().length,
+    run: () => ({ titulo: '🍺 Fim da festa', texto: 'Você bebeu umas cervejas na festa e seu carro está na porta.',
+      opcoes: [
+        { t: 'Chamar um carro de app (R$ 45)', f: () => { din(-45); karma(2); return 'Você voltou de app e buscou o carro no dia seguinte. Atitude certa.'; } },
+        { t: 'Dirigir assim mesmo', ruim: true, f: () => { karma(-6); if (P(0.35)) { din(-2934); V.hab.susp = Math.max(V.hab.susp, 1); V.hab.recicl = true; syncCnh(); return '🚨 Lei Seca! Multa de R$ 2.934 e CNH suspensa por 1 ano.'; } if (P(0.08)) { mod({ saude: -R(15, 35) }); return '💥 Você bateu num poste no caminho e foi parar no hospital.'; } return 'Você chegou em casa, mas sabe que foi uma péssima ideia.'; } },
+      ] }) },
+  { id: 'batida', min: 18, max: 90, p: 0.05, cond: () => veiculos().length,
+    run: () => ({ titulo: '💥 Batidinha', texto: 'Um motorista distraído bateu na traseira do seu veículo.',
+      opcoes: [
+        { t: 'Resolver na conversa', f: () => P(0.6) ? (din(R(5, 15) * 100), 'Ele assumiu a culpa e pagou o conserto, com sobra.') : (din(-R(8, 20) * 100), 'Ele sumiu sem pagar. O conserto ficou por sua conta.') },
+        { t: 'Acionar o seguro', f: () => (din(-1500), 'Você pagou a franquia de R$ 1.500 e o carro voltou novo.') },
+      ] }) },
+  { id: 'ipva', min: 18, max: 99, p: 0.08, cond: () => veiculos().length, run: () => { const x = Math.round(valorBem(pick(veiculos())) * 0.02); din(-x); return `Chegou o boleto atrasado do IPVA e do licenciamento: ${fmt(x)}.`; } },
+  // ---------- concurso
+  { id: 'edital', min: 18, max: 55, p: 0.12, cond: (v) => v.edu.form >= 2 && !(v.trab && v.trab.publico),
+    run: () => { const c = pick(CONCURSOS); return { titulo: '📰 Edital publicado', texto: `Saiu o edital de ${c.nome}: ${c.cargos[0][0]}, salário de ${fmt(c.cargos[0][1])} por ano.`,
+      opcoes: [
+        { t: 'Começar a estudar hoje', f: () => { V.concurso.preparo = clamp(V.concurso.preparo + 8); V.concurso.estudou = V.idade; mod({ feliz: -2 }); return 'Você comprou apostilas e montou um cronograma.'; } },
+        { t: 'Não é pra mim', f: () => 'Você deixou essa passar.' },
+      ] }; } },
+  { id: 'cursinho_amigo', min: 18, max: 60, p: 0.08, cond: (v) => v.concurso.preparo > 25,
+    run: () => { const a = novaPessoa('amigo', { idadeBase: V.idade }); V.concurso.preparo = clamp(V.concurso.preparo + 3); return `Você fez amizade com ${a.nome}, que também está estudando para concurso. Vocês viraram dupla de estudo.`; } },
+  { id: 'greve', min: 18, max: 75, p: 0.06, cond: (v) => v.trab && v.trab.publico,
+    run: () => ({ titulo: '✊ Greve', texto: 'Os servidores da sua área entraram em greve por reajuste.',
+      opcoes: [
+        { t: 'Aderir à greve', f: () => { if (!V.trab) return 'A greve acabou.'; if (P(0.5)) { V.trab.salario = Math.round(V.trab.salario * 1.06); mod({ feliz: 4 }); return 'A greve funcionou: reajuste de 6%!'; } mod({ feliz: -3 }); return 'Depois de 40 dias, a greve acabou sem reajuste.'; } },
+        { t: 'Continuar trabalhando', f: () => { if (V.trab) V.trab.desemp = clamp(V.trab.desemp + 5); return 'Você trabalhou sozinho(a) na repartição vazia.'; } },
+      ] }) },
+  // ---------- chefe e colegas
+  { id: 'niver_chefe', min: 16, max: 80, p: 0.12, cond: (v) => v.trab && v.trab.chefe,
+    run: (v) => { const c = v.trab.chefe; return { titulo: '🎂 Aniversário do chefe', texto: `Hoje é aniversário de ${c.nome}, seu chefe. A turma está fazendo vaquinha.`,
+      opcoes: [
+        { t: 'Entrar na vaquinha (R$ 50)', f: () => { din(-50); if (V.trab && V.trab.chefe) V.trab.chefe.rel = clamp(V.trab.chefe.rel + 6); return `${c.nome} adorou o presente e o bolo.`; } },
+        { t: 'Dar um presente só seu (R$ 250)', f: () => { din(-250); if (V.trab && V.trab.chefe) V.trab.chefe.rel = clamp(V.trab.chefe.rel + 14); if (V.trab && V.trab.colegas) V.trab.colegas.forEach((x) => (x.rel = clamp(x.rel - 5))); return `${c.nome} ficou emocionado(a). Os colegas te acharam meio puxa-saco.`; } },
+        { t: 'Fingir que esqueceu', f: () => { if (V.trab && V.trab.chefe) V.trab.chefe.rel = clamp(V.trab.chefe.rel - 5); return 'Você foi o único que não cantou parabéns.'; } },
+      ] }; } },
+  { id: 'chefe_novo', min: 18, max: 80, p: 0.06, cond: (v) => v.trab && v.trab.chefe && v.trab.anos >= 2,
+    run: (v) => { const velho = v.trab.chefe.nome; criarChefe(v.trab, true); return `🔁 ${velho} saiu da empresa. Seu novo chefe é ${v.trab.chefe.nome}. Vai ter que conquistar a confiança do zero.`; } },
+  { id: 'happy_hour', min: 18, max: 75, p: 0.12, cond: (v) => v.trab && v.trab.chefe,
+    run: () => ({ titulo: '🍻 Happy hour', texto: 'O pessoal do trabalho vai para o bar depois do expediente, e o chefe vai junto.',
+      opcoes: [
+        { t: 'Ir (R$ 80)', f: () => { din(-80); mod({ feliz: 3 }); if (V.trab && V.trab.chefe) V.trab.chefe.rel = clamp(V.trab.chefe.rel + R(3, 8)); if (V.trab && V.trab.colegas) V.trab.colegas.forEach((x) => (x.rel = clamp(x.rel + 4))); return 'Você descobriu que o chefe também torce pro seu time. Ponto pra você!'; } },
+        { t: 'Ir pra casa', f: () => 'Você foi pra casa descansar.' },
+      ] }) },
+  { id: 'reuniao', min: 18, max: 75, p: 0.08, cond: (v) => v.trab, run: () => { mod({ feliz: -2 }); return 'Você passou três horas numa reunião que podia ter sido um e-mail.'; } },
+  { id: 'colega_promovido', min: 18, max: 75, p: 0.07, cond: (v) => v.trab && v.trab.colegas && v.trab.colegas.length,
+    run: (v) => { const c = pick(v.trab.colegas); return { titulo: '🎉 Colega promovido', texto: `${c.nome}, seu colega, foi promovido(a) antes de você.`,
+      opcoes: [
+        { t: 'Dar os parabéns', f: () => { karma(2); c.rel = clamp(c.rel + 10); return `${c.nome} agradeceu e prometeu te indicar.`; } },
+        { t: 'Fazer fofoca', f: () => { karma(-3); c.rel = clamp(c.rel - 15); if (P(0.4) && V.trab && V.trab.chefe) { V.trab.chefe.rel = clamp(V.trab.chefe.rel - 8); return 'A fofoca chegou no chefe. Pegou mal pra você.'; } return 'Você desabafou no cafezinho.'; } },
+      ] }; } },
+  { id: 'cafe', min: 18, max: 75, p: 0.06, cond: (v) => v.trab && v.trab.chefe, run: (v) => { v.trab.chefe.rel = clamp(v.trab.chefe.rel + 3); karma(1); return 'Você passou um café fresquinho para o setor inteiro. O chefe elogiou.'; } },
+  // ---------- negócio próprio
+  { id: 'cliente_famoso', min: 18, max: 99, p: 0.06, cond: () => V.empresas.length,
+    run: () => { const e = pick(V.empresas); e.rep = clamp(e.rep + 12); return `⭐ ${pick(['Uma atriz de novela', 'Um jogador da seleção', 'Um influenciador famoso', 'Uma cantora sertaneja'])} visitou ${e.nome} e postou elogios. A fila dobrou!`; } },
+  { id: 'fiscal', min: 18, max: 99, p: 0.07, cond: () => V.empresas.length,
+    run: () => { const e = pick(V.empresas); return { titulo: '🧾 Fiscalização', texto: `A fiscalização apareceu em ${e.nome} e encontrou papelada atrasada.`,
+      opcoes: [
+        { t: 'Regularizar tudo (R$ 8.000)', f: () => { e.caixa -= 8000; karma(2); return 'Você pagou o contador e deixou tudo em dia.'; } },
+        { t: 'Oferecer um "cafezinho"', ruim: true, f: () => { karma(-10); if (P(0.4)) { e.caixa -= 40000; e.rep = clamp(e.rep - 15); return '🚨 O fiscal era honesto. Multa de R$ 40.000 e a história saiu no jornal.'; } e.caixa -= 3000; return 'O fiscal aceitou e foi embora. Você não se orgulha disso.'; } },
+      ] }; } },
+  { id: 'concorrente', min: 18, max: 99, p: 0.08, cond: () => V.empresas.length,
+    run: () => { const e = pick(V.empresas); return { titulo: '😬 Concorrente', texto: `Abriu um concorrente bem ao lado de ${e.nome}, com preços mais baixos.`,
+      opcoes: [
+        { t: 'Baixar os preços', f: () => { e.rep = clamp(e.rep + 4); e.caixa -= Math.round(negocioPorId(e.tipo).fat * 0.04 * e.filiais); return 'Você segurou os clientes, mas a margem apertou.'; } },
+        { t: 'Apostar na qualidade', f: () => P(0.55) ? (e.rep = clamp(e.rep + 8), 'Os clientes perceberam a diferença e ficaram com você.') : (e.rep = clamp(e.rep - 10), 'Muitos clientes foram para o concorrente.') },
+      ] }; } },
+  { id: 'viral_neg', min: 18, max: 99, p: 0.04, cond: () => V.empresas.length,
+    run: () => { const e = pick(V.empresas); e.rep = clamp(e.rep + 18); V.fama = clamp(V.fama + 5); return `📱 Um vídeo de ${e.nome} viralizou! Choveram clientes novos.`; } },
+  { id: 'furto', min: 18, max: 99, p: 0.05, cond: () => V.empresas.some((e) => e.func > 0),
+    run: () => { const e = pick(V.empresas.filter((x) => x.func > 0)); const x = R(5, 40) * 1000;
+      return { titulo: '🕵️ Dinheiro sumindo', texto: `Você descobriu que um funcionário de ${e.nome} desviou ${fmt(x)} do caixa.`,
+        opcoes: [
+          { t: 'Demitir por justa causa', f: () => { e.caixa -= x; e.func = Math.max(0, e.func - 1); return 'Você demitiu o funcionário e reforçou o controle do caixa.'; } },
+          { t: 'Dar uma segunda chance', f: () => { e.caixa -= x; karma(3); if (P(0.4)) { e.caixa -= x; return 'Ele fez de novo. Prejuízo dobrado.'; } return 'Ele se arrependeu, devolveu uma parte e virou o funcionário mais dedicado.'; } },
+        ] }; } },
+  { id: 'socio', min: 22, max: 80, p: 0.04, cond: () => V.empresas.length,
+    run: () => { const e = pick(V.empresas); const n = nomeAleatorio(); const aporte = Math.round(negocioPorId(e.tipo).abertura * 0.5 / 1000) * 1000;
+      return { titulo: '🤝 Proposta de sociedade', texto: `${n} quer investir ${fmt(aporte)} em ${e.nome} em troca de 30% dos lucros futuros.`,
+        opcoes: [
+          { t: 'Aceitar o sócio', f: () => { e.caixa += aporte; e.socio = { nome: n, parte: 0.3 }; return `${n} virou seu sócio(a). O caixa ganhou fôlego.`; } },
+          { t: 'Recusar', f: () => 'Você preferiu continuar dono(a) de tudo.' },
+        ] }; } },
+  { id: 'oferta_compra', min: 20, max: 99, p: 0.04, cond: () => V.empresas.some((e) => e.anos >= 3),
+    run: () => { const e = pick(V.empresas.filter((x) => x.anos >= 3)); const oferta = Math.round(valorEmpresa(e) * (1.1 + Math.random() * 0.5) / 1000) * 1000;
+      return { titulo: '💼 Oferta de compra', texto: `Um grupo de investidores ofereceu ${fmt(oferta)} para comprar ${e.nome}.`,
+        opcoes: [
+          { t: 'Vender', f: () => venderEmpresa(e, oferta) },
+          { t: 'Não está à venda', f: () => 'Você recusou. Essa empresa é sua vida.' },
+        ] }; } },
+  { id: 'crise_econ', min: 18, max: 99, p: 0.03, cond: () => V.empresas.length,
+    run: () => { V.empresas.forEach((e) => (e.crise = true)); return '📉 A economia entrou em crise. Os clientes sumiram das suas empresas este ano.'; } },
 ];
 
 // Frases de ano tranquilo (quando nada acontece)
@@ -455,4 +647,16 @@ const CONQUISTAS = [
   { id: 'fundo', icone: '🕳️', nome: 'Fundo do poço', desc: 'Ficar com R$ 50 mil de dívida', teste: (v) => v.dinheiro <= -50000 },
   { id: 'dinastia', icone: '🌳', nome: 'Dinastia', desc: 'Jogar a 3ª geração da família', teste: (v) => (v.geracao || 1) >= 3 },
   { id: 'aposentado', icone: '🏖️', nome: 'Missão cumprida', desc: 'Se aposentar', teste: (v) => v.aposentado },
+  { id: 'servidor', icone: '🏛️', nome: 'Estabilidade', desc: 'Passar em um concurso público', teste: (v) => v.trab && v.trab.publico },
+  { id: 'toga', icone: '⚖️', nome: 'Meritíssimo(a)', desc: 'Passar no concurso para juiz', teste: (v) => v.trab && v.trab.id === 'juiz' },
+  { id: 'cnh_ab', icone: '🪪', nome: 'Duas rodas e quatro', desc: 'Ter CNH categorias A e B', teste: (v) => v.hab && v.hab.A && v.hab.B },
+  { id: 'trocas', icone: '🔑', nome: 'Sempre no zero', desc: 'Trocar de veículo 3 vezes', teste: (v) => (v.marcos.trocas || 0) >= 3 },
+  { id: 'pos', icone: '📜', nome: 'Pós-graduado(a)', desc: 'Concluir uma pós-graduação', teste: (v) => v.edu.posFeitas && v.edu.posFeitas.length > 0 },
+  { id: 'empreendedor', icone: '🏪', nome: 'Empreendedor(a)', desc: 'Abrir o primeiro negócio', teste: (v) => (v.marcos.negocios || 0) > 0 },
+  { id: 'imperio', icone: '🏙️', nome: 'Império', desc: 'Ter uma empresa avaliada em R$ 10 milhões', teste: (v) => (v.empresas || []).some((e) => valorEmpresa(e) >= 1e7) },
+  { id: 'filiais', icone: '🗺️', nome: 'Rede de lojas', desc: 'Chegar a 5 unidades em uma empresa', teste: (v) => (v.empresas || []).some((e) => e.filiais >= 5) },
+  { id: 'renda', icone: '🏝️', nome: 'Vivendo de renda', desc: 'Renda passiva maior que o custo de vida em um ano', teste: (v) => v.marcos.vivendoDeRenda },
+  { id: 'senhorio', icone: '🔑', nome: 'Senhorio(a)', desc: 'Ter 3 imóveis alugados', teste: (v) => v.bens.filter((b) => b.tipo === 'imovel' && b.alugado).length >= 3 },
+  { id: 'dividendos', icone: '💵', nome: 'Chuva de dividendos', desc: 'Receber R$ 100 mil de dividendos em um ano', teste: (v) => (v.marcos.maxDiv || 0) >= 100000 },
+  { id: 'queridinho', icone: '🤝', nome: 'Braço direito', desc: 'Chegar a 90 de afinidade com o chefe', teste: (v) => v.trab && v.trab.chefe && v.trab.chefe.rel >= 90 },
 ];

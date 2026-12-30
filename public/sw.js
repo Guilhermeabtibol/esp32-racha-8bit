@@ -1,6 +1,6 @@
 // Service worker: deixa o jogo funcionando offline.
 // Ao mudar arquivos do app, aumente a VERSION para forçar atualização.
-const VERSION = 'v4';
+const VERSION = 'v6';
 const CACHE = `outra-vida-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'styles.css', 'data.js', 'app.js', 'manifest.webmanifest',

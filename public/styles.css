@@ -442,3 +442,97 @@ main:has(> .vida) { padding-bottom: 8px; display: flex; flex-direction: column; 
 .item.conquista:not(.off) b { color: var(--text); }
 .item.conquista.off { opacity: .55; box-shadow: none; background: var(--surface-2); }
 [data-theme="padrao"] .item.conquista:not(.off) { border-left: 4px solid #f6a609; }
+
+/* =====================================================================
+   Seções recolhíveis, carreira, negócios, CNH, investimentos e bens
+   ===================================================================== */
+details.secao { margin: 0 0 4px; }
+details.secao > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: var(--tap);
+  border-radius: var(--radius-sm); padding: 0 2px;
+}
+details.secao > summary::-webkit-details-marker { display: none; }
+details.secao > summary h3 { margin: 14px 0; flex: 1; }
+details.secao > summary .mini { white-space: nowrap; }
+details.secao > summary::after {
+  content: '▾'; color: var(--muted); font-size: 14px; width: 24px; text-align: center; transition: transform .2s;
+}
+details.secao:not([open]) > summary::after { transform: rotate(-90deg); }
+details.secao > .list { margin-bottom: 10px; }
+details.secao.dentro { margin-top: 12px; border-top: 1px dashed var(--line); }
+details.secao.dentro > summary b { flex: 1; font-size: 14px; }
+details.secao.dentro > .list .item { box-shadow: none; background: var(--surface-2); }
+h3.grupo { margin-top: 26px; padding-top: 14px; border-top: var(--border); }
+.formacao { margin: 4px 2px 10px; }
+
+/* trabalho, chefe e serviço público */
+.card.trabalho .row-between { flex-wrap: wrap; }
+.card.chefe { border-left: 4px solid var(--c-intel, var(--accent)); }
+.card.chefe .colegas {
+  margin-top: 12px; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius-sm); line-height: 1.6;
+}
+.card.servidor {
+  border-left: 4px solid var(--ok);
+  background: linear-gradient(90deg, var(--good-soft), var(--surface) 70%);
+}
+.card.servidor .mini { margin-top: 4px; }
+.card.concurso .acts { margin-top: 10px; }
+.card.concurso > p.mini { margin: 10px 0 0; padding: 8px 10px; background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border-radius: var(--radius-sm); color: var(--text); }
+
+/* negócio próprio */
+button.item.empresa { border-left: 4px solid var(--c-feliz, var(--warn)); }
+button.item.empresa .grow b { font-size: 15.5px; }
+button.item.empresa .bar { height: 8px; }
+details.abrir-negocio { margin-top: 8px; }
+details.abrir-negocio > summary { list-style: none; }
+details.abrir-negocio > summary::-webkit-details-marker { display: none; }
+details.abrir-negocio[open] > summary { margin-bottom: 10px; }
+details.abrir-negocio > summary.btn { border-style: dashed; }
+.empresa-info { padding: 10px 12px; margin-bottom: 8px; background: var(--surface-2); border-radius: var(--radius-sm); }
+.empresa-info > p.mini { margin: 0 0 4px; line-height: 1.55; }
+.empresa-info .row-between { border-top: 1px dashed var(--line); }
+.empresa-info .stat { margin-bottom: 6px; }
+
+/* CNH */
+.card.cnh .tag { font-size: 12.5px; font-weight: 800; padding: 3px 10px; }
+.card.cnh .tag.ok { background: var(--good-soft); border-color: transparent; }
+.card.cnh > p.mini { margin: 8px 0 0; }
+
+/* investimentos */
+.card.invest-resumo .row-between b { font-size: 18px; }
+.invest-grupo { margin: 14px 4px 6px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; }
+.item.ativo { min-height: 60px; }
+.up { color: var(--ok); font-weight: 800; white-space: nowrap; }
+.down { color: var(--bad); font-weight: 800; white-space: nowrap; }
+
+/* resumo e bens */
+.card.resumo .saldo { display: flex; flex-direction: column; }
+.card.resumo .saldo b { font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.resumo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.resumo-grid > div { display: flex; flex-direction: column; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius-sm); }
+.resumo-grid b { font-size: 16px; }
+.item.bem { flex-wrap: wrap; }
+.item.bem > div:first-child { flex: 1 1 60%; }
+.item > span.row { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.item.bem > span.row { flex: 1 1 100%; }
+.item.bem > span.row .btn.small { flex: 1 1 0; min-width: 0; padding: 8px 6px; }
+@media (min-width: 480px) {
+  .item.bem > span.row { flex: 0 1 auto; }
+  .item.bem > span.row .btn.small { flex: none; padding: 8px 12px; }
+}
+
+/* Padrão: toques finais */
+[data-theme="padrao"] details.secao > summary h3 { color: var(--text); }
+[data-theme="padrao"] .card.resumo { background: linear-gradient(135deg, #2563eb, #4f46e5); color: #fff; border: 0; }
+[data-theme="padrao"] .card.resumo .mini { color: rgba(255, 255, 255, .85); }
+[data-theme="padrao"] .card.resumo .saldo b.neg { color: #ffd0d0 !important; }
+[data-theme="padrao"] .resumo-grid > div { background: rgba(255, 255, 255, .16); }
+[data-theme="padrao"][data-mode="dark"] .card.resumo { background: linear-gradient(135deg, #1e3a8a, #3730a3); }
+[data-theme="padrao"] .card.chefe, [data-theme="padrao"] .card.servidor, [data-theme="padrao"] button.item.empresa { border-left-width: 5px; border-left-style: solid; }
+[data-theme="padrao"] .card.chefe { border-left-color: var(--c-intel); }
+[data-theme="padrao"] .card.servidor { border-left-color: var(--ok); }
+[data-theme="padrao"] button.item.empresa { border-left-color: var(--c-feliz); }
+[data-theme="padrao"] details.abrir-negocio > summary.btn { background: transparent; border: 2px dashed var(--line); color: var(--accent); }
+[data-theme="padrao"] .item.bem > span.row .btn.small[data-vender] { color: var(--bad); background: var(--bad-soft); }
+/* 8-Bit: resumo com cor de destaque */
+[data-theme="pixel"] .card.resumo .saldo b { color: var(--primary); }

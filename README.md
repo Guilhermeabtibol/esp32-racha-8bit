@@ -5,8 +5,13 @@ Simulador de vida para o celular: cada toque em **+1 ano** é um ano da sua vida
 - **Atributos:** felicidade, saúde, inteligência e aparência.
 - **Vida:** diário ano a ano com eventos aleatórios e escolhas (escola, festas, assaltos, pedidos de casamento, filhos, heranças...).
 - **Carreira:** escola, supletivo, vestibular (federal ou particular), 8 cursos e empregos com plano de carreira, promoção, aumento e aposentadoria.
+- **Concurso público:** estudar ou fazer cursinho, prova anual, aprovação fora das vagas, estabilidade e progressão do servidor.
+- **Chefe e colegas:** afinidade com o chefe ajuda em promoções e aumentos; hora extra e pós-graduação (especialização, MBA, mestrado).
+- **Negócio próprio:** 11 tipos de empresa, dedicação 100%, parcial ou distante (com gerente), filiais, marketing, funcionários, venda e falência.
+- **Investimentos:** renda fixa, ações fictícias com dividendos, ETF, fundos imobiliários e cripto, com anos de alta e de crise; aluguel de imóveis residenciais e comerciais.
+- **CNH:** autoescola com prova teórica e prática (categorias A e B), multas, pontos, Lei Seca e suspensão.
 - **Pessoas:** pais, irmãos, amigos, namoro, casamento, divórcio, filhos, netos e bichos de estimação.
-- **Bens:** sair de casa, veículos e imóveis (desvalorizam ou valorizam, têm manutenção).
+- **Bens:** sair de casa, escolher onde morar, veículos (com troca usando o atual como entrada) e imóveis.
 - **Fazer:** academia, biblioteca, médico, balada, app de namoro, viagens, loteria, cassino, autoescola...
 - **Morte e gerações:** obituário, cemitério e opção de continuar a família como um dos filhos, com herança.
 - **Temas:** 8-Bit, Padrão e Minimalista, cada um com modo claro e escuro.

@@ -39,6 +39,22 @@ function migrar() {
   V.marcos = Object.assign({ loteria: false, viagens: 0, pets: 0, fundo: false }, V.marcos || {});
   if (!V.feitos) V.feitos = [];
   if (!V.acoes) V.acoes = {};
+  // CNH com categorias (saves antigos tinham só V.cnh = true/false: vira categoria B)
+  V.hab = Object.assign({ A: false, B: !!V.cnh, pontos: 0, susp: 0, recicl: false, matric: null }, V.hab || {});
+  V.concurso = Object.assign({ preparo: 0, espera: null, estudou: -1 }, V.concurso || {});
+  if (!V.edu.posFeitas) V.edu.posFeitas = [];
+  if (V.edu.pos === undefined) V.edu.pos = null;
+  if (V.trab && !V.trab.publico && !V.trab.chefe) criarChefe(V.trab);
+  V.cnh = !!((V.hab.A || V.hab.B) && !V.hab.susp && !V.hab.recicl);
+  // negócios, carteira de investimentos e aluguéis
+  if (!Array.isArray(V.empresas)) V.empresas = [];
+  if (!V.carteira) {
+    V.carteira = { poupanca: V.invest.poupanca || 0, etf: V.invest.acoes || 0, cripto: V.invest.cripto || 0 };
+    V.invest = { poupanca: 0, acoes: 0, cripto: 0 };
+  }
+  V.mercado = Object.assign({ humor: 0, ret: {} }, V.mercado || {});
+  const imv = V.bens.filter((b) => b.tipo === 'imovel');
+  if (imv.some((b) => b.moro === undefined)) imv.forEach((b, k) => { b.moro = k === 0 && !V.moraComPais; b.alugado = !b.moro; });
 }
 migrar();
 
@@ -118,8 +134,7 @@ function valorBem(b) {
   if (b.tipo === 'veiculo') return Math.round(b.compra * Math.pow(0.88, b.anos));
   return b.valor;
 }
-const totalInvest = () => (V.invest ? V.invest.poupanca + V.invest.acoes + V.invest.cripto : 0);
-const patrimonio = () => V.dinheiro + totalInvest() + V.bens.reduce((s, b) => s + valorBem(b), 0);
+const patrimonio = () => V.dinheiro + totalInvest() + valorEmpresas() + V.bens.reduce((s, b) => s + valorBem(b), 0);
 
 // =====================================================================
 //  NASCER
@@ -157,7 +172,8 @@ function continuarComo(fid) {
   const velho = V;
   const f = velho.pessoas.find((p) => p.id === fid);
   const herdeiros = velho.pessoas.filter((p) => p.vivo && p.tipo === 'filho');
-  const heranca = Math.max(0, Math.round((patrimonio() * 0.85) / herdeiros.length));
+  const empresas = velho.empresas || [];
+  const heranca = Math.max(0, Math.round(((patrimonio() - valorEmpresas()) * 0.85) / herdeiros.length));
   const conj = velho.pessoas.find((p) => p.tipo === 'conjuge' || p.tipo === 'parceiro');
   V = {
     nome: f.nome, sobrenome: f.sobrenome, sexo: f.sexo, cidade: velho.cidade, anoNasc: anoAtual() - f.idade,
@@ -169,6 +185,8 @@ function continuarComo(fid) {
   };
   migrar();
   V.karma = clamp((velho.karma + 50) / 2);
+  V.empresas = empresas.map((e) => ({ ...e, dedic: 'distante' }));
+  if (V.empresas.length) add(`Você herdou: ${V.empresas.map((e) => e.nome).join(', ')}.`);
   if (f.idade >= 6 && f.idade < 15) V.escola = 'fund';
   else if (f.idade >= 15 && f.idade < 18) V.escola = 'medio';
   const tipoVelho = velho.sexo === 'F' ? 'mae' : 'pai';
@@ -196,6 +214,9 @@ function envelhecer() {
   anoTrabalho();
   anoContas();
   anoInvest();
+  anoPos();
+  anoConcurso();
+  anoCNH();
   V.karma = clamp(V.karma + (50 - V.karma) * 0.04);
   anoSaude();
   if (checaMorte()) return fimDoAno();
@@ -273,20 +294,28 @@ function anoTrabalho() {
     add(`💼 Salário do ano (${t.cargo}): +${fmt(liquido)}`, 'money');
     t.anos++; t.anosCargo++;
     t.desemp = clamp(t.desemp + R(-7, 6));
-    if (t.desemp >= 70 && t.anosCargo >= 2 && t.nivel < emp.cargos.length - 1 && P(0.55)) {
+    if (t.publico) { anoServidor(t, emp); return anoPensao(); }
+    // afinidade com o chefe: alta facilita promoção e protege; baixa arrisca
+    const af = afinidade();
+    if (t.chefe) t.chefe.rel = clamp(t.chefe.rel - R(0, 4));
+    if (t.desemp >= 70 - (af - 50) / 5 && t.anosCargo >= 2 && t.nivel < emp.cargos.length - 1 && P(0.4 + (af - 50) / 150 + bonusPos())) {
       t.nivel++; t.anosCargo = 0; t.desemp = 55;
       t.cargo = emp.cargos[t.nivel][0];
       t.salario = Math.round(emp.cargos[t.nivel][1] * (1 + R(-5, 8) / 100));
       mod({ feliz: 8 });
       add(`🎉 Você foi promovido(a) a ${t.cargo}! Novo salário: ${fmt(t.salario)}/ano.`, 'good');
-    } else if (t.desemp < 15 && P(0.5)) {
-      add(`📦 Você foi demitido(a) do cargo de ${t.cargo}.`, 'bad');
+    } else if ((t.desemp < 15 && P(0.5 - (af - 50) / 120)) || (af < 15 && t.desemp < 40 && P(0.15))) {
+      add(`📦 Você foi demitido(a) do cargo de ${t.cargo}.${af < 25 ? ' O chefe nunca foi com a sua cara.' : ''}`, 'bad');
       mod({ feliz: -12 });
       V.trab = null;
     } else {
       t.salario = Math.round(t.salario * 1.02);
     }
   }
+  anoPensao();
+}
+
+function anoPensao() {
   if (V.aposentado) { din(V.pensao); add(`🏖️ Aposentadoria: +${fmt(V.pensao)}`, 'money'); }
   else if (V.idade === 65 && !V.trab) {
     V.aposentado = true; V.pensao = 18000;
@@ -297,12 +326,14 @@ function anoTrabalho() {
 function anoContas() {
   if (V.idade < 18) return;
   let custo = V.moraComPais ? 3000 : 14000;
-  if (!V.moraComPais && !imoveis().length) custo += 18000;
+  if (!V.moraComPais && !imoveis().some((b) => b.moro)) custo += 18000;
   veiculos().forEach((b) => { custo += Math.round(valorBem(b) * 0.04); b.anos++; });
   imoveis().forEach((b) => { custo += Math.round(b.valor * 0.008); b.valor = Math.round(b.valor * (1 + R(1, 6) / 100)); });
   if (V.edu.facul) custo += V.edu.facul.custo;
   custo += vivos('filho').filter((f) => f.idade < 18).length * 9000;
+  custo += Math.round(Math.min(Math.max(0, patrimonio() - 500000) * 0.006, Math.max(0, V.dinheiro) * 0.5));   // padrão de vida sobe com a riqueza (sem endividar)
   din(-custo);
+  V.marcos.custoAno = custo;
   add(`💸 Contas do ano: -${fmt(custo)}`, 'money');
   if (V.dinheiro < 0) { mod({ feliz: -7 }); add('Você está no vermelho. As dívidas estão tirando seu sono.', 'bad'); }
   if (V.moraComPais && V.idade >= 26) mod({ feliz: -2 });
@@ -327,7 +358,7 @@ function anoSaude() {
   if (parceiro()) alvo += 8;
   if (vivos('filho').length) alvo += 5;
   if (vivos('pet').length) alvo += 3;
-  if (V.idade >= 22 && V.idade < 65 && !V.trab && !V.edu.facul) alvo -= 10;
+  if (V.idade >= 22 && V.idade < 65 && !V.trab && !V.edu.facul && !V.empresas.length) alvo -= 10;
   if (V.doencas.length) alvo -= 8;
   V.st.feliz = clamp(V.st.feliz + (alvo - V.st.feliz) * 0.15);
   // novas doenças
@@ -415,7 +446,7 @@ function terFilho(p) {
 }
 function aposentar() {
   if (!V.trab) return;
-  V.pensao = Math.max(18000, Math.round(V.trab.salario * 0.45));
+  V.pensao = Math.max(18000, Math.round(V.trab.salario * (V.trab.publico ? 0.8 : 0.45)));   // servidor se aposenta melhor
   add(`Você se aposentou como ${V.trab.cargo}. Aposentadoria: ${fmt(V.pensao)}/ano.`, 'good');
   V.trab = null; V.aposentado = true;
 }
@@ -432,52 +463,232 @@ function fraseKarma(k) {
   return 'Pouca gente sentiu falta. Diziam que tinha o coração de pedra.';
 }
 
-// ---------- investimentos
-const INVEST = {
-  poupanca: { nome: 'Poupança', icone: '🐷', desc: 'Rende ~6% ao ano, sem risco' },
-  acoes: { nome: 'Ações', icone: '📈', desc: 'Rende ~9% ao ano na média, mas oscila' },
-  cripto: { nome: 'Cripto', icone: '🪙', desc: 'Pode multiplicar ou virar pó' },
-};
-function rendimento(tipo) {
-  if (tipo === 'poupanca') return 0.055 + Math.random() * 0.015;
-  if (tipo === 'acoes') return 0.09 + (Math.random() + Math.random() + Math.random() - 1.5) * 0.36;
-  const r = Math.random();                       // cripto
-  if (r < 0.10) return -0.9;                     // média ≈ +2%/ano, com muito risco
-  if (r < 0.50) return -0.2 - Math.random() * 0.4;
-  if (r < 0.88) return Math.random() * 0.6;
-  return 0.6 + Math.random() * 1.4;
+// ---------- investimentos: carteira com humor do mercado, dividendos e aluguéis
+const humorTexto = (h) => (h <= -0.15 ? '📉 Ano de crise' : h >= 0.12 ? '🚀 Ano de alta' : '〰️ Ano morno');
+function sorteiaHumor() {
+  const r = Math.random();
+  if (r < 0.13) return -0.18 - Math.random() * 0.2;   // crise
+  if (r < 0.33) return 0.12 + Math.random() * 0.15;   // alta
+  return -0.05 + Math.random() * 0.12;
 }
-function anoInvest() {
-  for (const t in INVEST) {
-    const v = V.invest[t];
-    if (v <= 0) continue;
-    const ganho = Math.round(v * rendimento(t));
-    V.invest[t] = Math.max(0, v + ganho);
-    if (Math.abs(ganho) >= 1) add(`${INVEST[t].icone} ${INVEST[t].nome}: ${ganho >= 0 ? '+' : ''}${fmt(ganho)} (${Math.round((ganho / v) * 100)}%)`, ganho >= 0 ? 'money' : 'bad');
+const ruido = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;   // ~normal(0, 1)
+function retornoAtivo(a, humor) {
+  if (a.cripto) {                                     // média ≈ +2%/ano, com muito risco
+    const r = Math.random();
+    const base = r < 0.10 ? -0.9 : r < 0.50 ? -0.2 - Math.random() * 0.4 : r < 0.88 ? Math.random() * 0.6 : 0.6 + Math.random() * 1.1;
+    return Math.max(-0.95, base + humor * 1.2);
   }
+  if (a.fixo !== undefined) return a.fixo + (a.vol ? a.vol * ruido() * 0.5 + (a.beta || 0) * humor : (Math.random() - 0.5) * 0.01) + (a.id === 'selic' && humor < -0.1 ? 0.02 : 0);
+  return clamp((a.ret + a.beta * humor + a.vol * ruido()) * 100, -60, 80) / 100;   // nenhuma ação faz milagre todo ano
 }
+const totalInvest = () => Object.values(V.carteira || {}).reduce((s, x) => s + x, 0);
+
+function anoInvest() {
+  const humor = (V.mercado.humor = sorteiaHumor());
+  V.mercado.ret = {};
+  let ganho = 0, base = 0, divs = 0, juros = 0;
+  for (const a of ATIVOS) {
+    const r = retornoAtivo(a, humor);
+    V.mercado.ret[a.id] = r;
+    const v = V.carteira[a.id] || 0;
+    if (v <= 0) continue;
+    const g = Math.round(v * r);
+    ganho += g; base += v;
+    if (a.fixo !== undefined) juros += g;
+    V.carteira[a.id] = Math.max(0, v + g);
+    if (a.div) divs += Math.round(v * a.div);
+  }
+  din(divs);
+  const alug = anoAlugueis();
+  anoEmpresas();
+  const passiva = divs + alug + Math.max(0, juros);
+  V.marcos.maxDiv = Math.max(V.marcos.maxDiv || 0, divs);
+  if (V.idade >= 18 && passiva > 0 && V.marcos.custoAno && passiva >= V.marcos.custoAno) V.marcos.vivendoDeRenda = true;
+  const partes = [];
+  if (base > 0) partes.push(`carteira ${ganho >= 0 ? '+' : ''}${fmtCurto(ganho)} (${Math.round((ganho / base) * 100)}%)`);
+  if (divs) partes.push(`dividendos +${fmtCurto(divs)}`);
+  if (alug) partes.push(`aluguéis +${fmtCurto(alug)}`);
+  if (partes.length) add(`📊 ${humorTexto(humor)}: ${partes.join(' · ')}`, ganho < 0 && !divs && !alug ? 'bad' : 'money');
+}
+
 function aplicar(tipo, valor) {
+  const a = ativoPorId(tipo);
   valor = Math.min(Math.round(valor), V.dinheiro);
   if (V.idade < 18) return 'Só maiores de 18 podem investir.';
-  if (valor <= 0) return 'Você não tem dinheiro para aplicar.';
-  din(-valor); V.invest[tipo] += valor;
-  return `Você aplicou ${fmt(valor)} em ${INVEST[tipo].nome.toLowerCase()}.`;
+  if (!a || valor <= 0) return 'Você não tem dinheiro para aplicar.';
+  din(-valor); V.carteira[tipo] = (V.carteira[tipo] || 0) + valor;
+  return `Você aplicou ${fmt(valor)} em ${a.nome}.`;
 }
-function resgatar(tipo) {
-  const v = V.invest[tipo];
-  if (v <= 0) return 'Não há nada aplicado aí.';
-  V.invest[tipo] = 0; din(v);
-  return `Você resgatou ${fmt(v)} de ${INVEST[tipo].nome.toLowerCase()}.`;
+function resgatar(tipo, frac = 1) {
+  const a = ativoPorId(tipo), v = Math.round((V.carteira[tipo] || 0) * frac);
+  if (!a || v <= 0) return 'Não há nada aplicado aí.';
+  V.carteira[tipo] -= v; din(v);
+  return `Você vendeu ${fmt(v)} de ${a.nome}.`;
 }
 function abrirInvest(tipo) {
-  const i = INVEST[tipo], saldo = V.dinheiro;
-  const valores = [1000, 10000, 100000, Math.round(saldo / 2), saldo].filter((x, k, a) => x > 0 && x <= saldo && a.indexOf(x) === k);
-  modal({ titulo: `${i.icone} ${i.nome}`, texto: `${i.desc}. Aplicado: ${fmt(V.invest[tipo])}. Saldo livre: ${fmt(saldo)}.`,
+  const a = ativoPorId(tipo), saldo = V.dinheiro, tem = V.carteira[tipo] || 0;
+  if (!a) return;
+  const r = V.mercado.ret[tipo];
+  const valores = [1000, 10000, 100000, Math.round(saldo / 2), saldo].filter((x, k, l) => x > 0 && x <= saldo && l.indexOf(x) === k);
+  const perfil = a.cripto ? 'Muito volátil: pode multiplicar ou virar pó.' : a.fixo !== undefined ? `Rende ~${Math.round(a.fixo * 100)}% ao ano.` : `Oscila ${a.vol >= 0.3 ? 'bastante' : a.vol >= 0.18 ? 'moderadamente' : 'pouco'}${a.div ? `, paga ~${(a.div * 100).toFixed(1).replace('.', ',')}% ao ano em ${a.grupo === 'Fundos imobiliários' ? 'rendimentos' : 'dividendos'}` : ''}.`;
+  modal({ titulo: `${a.icone} ${a.nome}`, texto: `${perfil} ${r !== undefined ? `No último ano: ${r >= 0 ? '+' : ''}${Math.round(r * 100)}%.` : ''} Você tem ${fmt(tem)}. Saldo livre: ${fmt(saldo)}.`,
     opcoes: [
-      ...valores.map((x) => ({ t: x === saldo ? `Aplicar tudo (${fmtCurto(x)})` : `Aplicar ${fmtCurto(x)}`, f: () => aplicar(tipo, x) })),
-      ...(V.invest[tipo] > 0 ? [{ t: `Resgatar tudo (${fmtCurto(V.invest[tipo])})`, ruim: true, f: () => resgatar(tipo) }] : []),
+      ...valores.map((x) => ({ t: x === saldo ? `Comprar com tudo (${fmtCurto(x)})` : `Comprar ${fmtCurto(x)}`, f: () => aplicar(tipo, x) })),
+      ...(tem > 0 ? [{ t: `Vender metade (${fmtCurto(tem / 2)})`, f: () => resgatar(tipo, 0.5) }, { t: `Vender tudo (${fmtCurto(tem)})`, ruim: true, f: () => resgatar(tipo) }] : []),
       { t: 'Fechar', f: () => '' },
     ] });
+}
+
+// ---------- aluguéis
+function anoAlugueis() {
+  let total = 0;
+  const avisos = [];
+  for (const b of imoveis()) {
+    if (!b.alugado || b.moro) continue;
+    const com = !!(imovelInfo(b.id) || {}).com;
+    if (P(com ? 0.16 : 0.1)) { avisos.push(`${b.nome.toLowerCase()} ficou vago`); continue; }
+    if (P(0.04)) { avisos.push(`o inquilino d${com ? 'a' : 'o'} ${b.nome.toLowerCase()} deu calote`); continue; }
+    let r = Math.round((b.valor * (com ? R(70, 90) : R(50, 70))) / 1000);
+    if (P(0.06)) { const ref = Math.round(b.valor * 0.02); r -= ref; avisos.push(`reforma em ${b.nome.toLowerCase()} (-${fmtCurto(ref)})`); }
+    total += r;
+  }
+  if (avisos.length) add(`🏠 Aluguéis: ${avisos.join('; ')}.`, 'dim');
+  din(total);
+  return total;
+}
+function morarEm(i) {
+  const b = V.bens[i];
+  if (!b || b.tipo !== 'imovel' || (imovelInfo(b.id) || {}).com) return;
+  acao(() => { imoveis().forEach((x) => (x.moro = false)); b.moro = true; b.alugado = false; V.moraComPais = false; mod({ feliz: 3 }); return `🏡 Você se mudou para: ${b.nome}.`; });
+}
+function alternarAluguel(i) {
+  const b = V.bens[i];
+  if (!b || b.tipo !== 'imovel' || b.moro) return;
+  acao(() => { b.alugado = !b.alugado; return b.alugado ? `🔑 Você colocou ${b.nome.toLowerCase()} para alugar.` : `Você deixou ${b.nome.toLowerCase()} desocupado.`; });
+}
+
+// =====================================================================
+//  NEGÓCIO PRÓPRIO
+// =====================================================================
+function valorEmpresa(e) {
+  const n = negocioPorId(e.tipo);
+  return Math.max(0, Math.round(Math.max(0, e.media) * 4 + n.abertura * e.filiais * 0.35 * (0.5 + e.rep / 100) + e.caixa));
+}
+const valorEmpresas = () => (V.empresas || []).reduce((s, e) => s + valorEmpresa(e), 0);
+const MAX_UNIDADES = 6;
+
+function abrirNegocio(id) {
+  const n = negocioPorId(id);
+  if (V.idade < 18) return toast('Você precisa ter 18 anos para abrir um negócio.');
+  if (V.dinheiro < n.abertura) return toast(`Você precisa de ${fmt(n.abertura)}.`);
+  const risco = n.risco >= 0.2 ? 'alto' : n.risco >= 0.12 ? 'médio' : 'baixo';
+  modal({ titulo: `${n.icone} ${n.nome}`, texto: `Abrir por ${fmt(n.abertura)}? Faturamento esperado ~${fmtCurto(n.fat)}/ano, margem ~${Math.round(n.margem * 100)}%, risco ${risco}, ${n.func} funcionários.${n.curso ? ` Formação em ${cursoPorId(n.curso).nome} ajuda (+15%).` : ''}`,
+    opcoes: [
+      { t: 'Abrir o negócio', f: () => {
+        if (V.dinheiro < n.abertura) return 'Dinheiro insuficiente.';
+        din(-n.abertura);
+        const e = { uid: ++V.seq, tipo: id, nome: `${n.nome} ${pick([`${V.sexo === 'F' ? 'da' : 'do'} ${V.nome}`, V.sobrenome, 'Estrela', 'Bom Gosto', 'Central', 'Sol Nascente'])}`,
+          filiais: 1, rep: R(40, 55), func: n.func, dedic: V.trab || V.empresas.some((x) => x.dedic === 'total') ? 'parcial' : 'total', caixa: Math.round(n.abertura * 0.1), media: 0, ultimo: null, mkt: 0, anos: 0, socio: null };
+        V.empresas.push(e);
+        V.marcos.negocios = (V.marcos.negocios || 0) + 1;
+        mod({ feliz: 8 });
+        return `🏪 Você abriu ${e.nome}! Dedicação: ${DEDICACAO[e.dedic].nome.toLowerCase()}.`;
+      } },
+      { t: 'Cancelar', f: () => '' },
+    ] });
+}
+
+function anoEmpresas() {
+  for (const e of [...V.empresas]) {
+    const n = negocioPorId(e.tipo);
+    if (e.dedic === 'total' && V.trab) e.dedic = 'parcial';
+    const d = DEDICACAO[e.dedic];
+    e.anos++;
+    const escala = e.filiais / (1 + 0.06 * (e.filiais - 1));
+    const ideal = n.func * e.filiais;
+    const equipe = Math.min(1.08, 0.45 + 0.55 * (e.func / ideal));
+    const curso = n.curso && V.edu.cursos.includes(n.curso) ? 1.15 : 1;
+    const mercado = 1 + (V.mercado.humor || 0) * 0.8 - (e.crise ? 0.25 : 0);
+    const mkt = 1 + Math.min(0.15, (e.mkt / (n.fat * e.filiais)) * 2);
+    const ruim = P(n.risco * (e.dedic === 'distante' ? 1.4 : e.dedic === 'total' ? 0.7 : 1));
+    let fat = n.fat * escala * (0.6 + e.rep / 125) * d.fator * equipe * curso * mercado * mkt * (0.88 + Math.random() * 0.24);
+    if (ruim) fat *= 0.6 + Math.random() * 0.2;
+    fat = Math.round(fat);
+    // custo fixo (aluguel do ponto, contas) + variável: ano fraco vira prejuízo
+    let lucro = fat * (n.margem + 0.25) - n.fat * escala * 0.25 - Math.max(0, e.func - ideal) * 30000 - (e.dedic === 'distante' ? 80000 * e.filiais : 0);
+    let extra = '';
+    if (e.dedic === 'distante' && lucro > 0 && P(0.08)) { const desv = Math.round(lucro * (0.1 + Math.random() * 0.25)); lucro -= desv; extra = ` (o gerente desviou ${fmtCurto(desv)})`; }
+    if (e.socio && lucro > 0) lucro -= lucro * e.socio.parte;
+    lucro = Math.round(lucro);
+    e.caixa += lucro;
+    e.ultimo = { fat, lucro };
+    e.media = e.anos === 1 ? lucro : Math.round(e.media * 0.6 + lucro * 0.4);
+    e.mkt = 0; e.crise = false;
+    e.rep = clamp(e.rep + (e.dedic === 'total' ? R(0, 4) : e.dedic === 'parcial' ? R(-2, 2) : -R(0, 3)) - (ruim ? R(2, 6) : 0) - (e.func < ideal * 0.7 ? 3 : 0));
+    if (e.dedic === 'total') { if (!V.acoes._cansou) { V.acoes._cansou = 1; mod({ saude: -R(0, 1) }); } mod({ feliz: lucro > 0 ? 2 : -3 }); }
+    if (e.dedic === 'parcial' && V.trab && V.trab.desemp !== undefined) V.trab.desemp = clamp(V.trab.desemp - R(1, 4));
+    add(`${n.icone} ${e.nome}: faturou ${fmtCurto(fat)}, ${lucro >= 0 ? 'lucro' : 'prejuízo'} de ${fmtCurto(Math.abs(lucro))}${extra}.`, lucro >= 0 ? 'money' : 'bad');
+    if (e.caixa < -n.abertura * 0.6 * e.filiais) {
+      const divida = Math.round(e.caixa * 0.3);
+      din(divida);
+      V.empresas = V.empresas.filter((x) => x !== e);
+      mod({ feliz: -15 });
+      add(`💥 ${e.nome} faliu. Você ainda arcou com ${fmt(-divida)} das dívidas.`, 'bad');
+    }
+  }
+}
+
+function venderEmpresa(e, preco) {
+  if (!V.empresas.includes(e)) return 'Essa empresa não é mais sua.';
+  V.empresas = V.empresas.filter((x) => x !== e);
+  din(preco); mod({ feliz: 6 });
+  return `🤝 Você vendeu ${e.nome} por ${fmt(preco)}.`;
+}
+function fecharEmpresa(e) {
+  if (!V.empresas.includes(e)) return '';
+  const n = negocioPorId(e.tipo);
+  const liq = e.caixa + Math.round(n.abertura * e.filiais * 0.15);   // vende equipamentos e paga as contas
+  V.empresas = V.empresas.filter((x) => x !== e);
+  din(liq); mod({ feliz: -5 });
+  return `Você fechou ${e.nome}. ${liq >= 0 ? `Sobraram ${fmt(liq)}.` : `As dívidas custaram ${fmt(-liq)}.`}`;
+}
+function mudarDedicacao(e, d) {
+  if (d === 'total' && V.trab) {
+    modal({ titulo: '100% na empresa?', texto: `Para se dedicar 100% você vai pedir demissão de ${V.trab.cargo}.`, opcoes: [
+      { t: 'Pedir demissão e assumir a empresa', ruim: true, f: () => { V.trab = null; V.empresas.forEach((x) => { if (x.dedic === 'total') x.dedic = 'parcial'; }); e.dedic = 'total'; return `Você largou o emprego e agora é 100% ${e.nome}.`; } },
+      { t: 'Cancelar', f: () => '' }] });
+    return '';
+  }
+  if (d === 'total') V.empresas.forEach((x) => { if (x !== e && x.dedic === 'total') x.dedic = 'parcial'; });
+  e.dedic = d;
+  return `Nova dedicação em ${e.nome}: ${DEDICACAO[d].nome.toLowerCase()}.`;
+}
+
+function abrirEmpresa(uid) {
+  const e = V.empresas.find((x) => x.uid === uid);
+  if (!e) return;
+  const n = negocioPorId(e.tipo), ideal = n.func * e.filiais;
+  const mkt = Math.round((n.fat * e.filiais * 0.03) / 1000) * 1000, filial = Math.round(n.abertura * 0.8);
+  const op = [
+    { t: '🎯 Mudar dedicação', f: () => { modal({ titulo: `Dedicação · ${e.nome}`, html: Object.entries(DEDICACAO).map(([, x]) => `<p><b>${x.nome}</b><br><span class="mini">${x.desc}</span></p>`).join(''),
+      opcoes: [...Object.entries(DEDICACAO).map(([id, x]) => ({ t: `${e.dedic === id ? '✓ ' : ''}${x.nome}`, f: () => mudarDedicacao(e, id) })), { t: 'Voltar', f: () => '' }] }); return ''; } },
+    { t: `📣 Marketing (${fmtCurto(mkt)})`, off: V.dinheiro < mkt, f: () => { if (V.dinheiro < mkt) return 'Dinheiro insuficiente.'; din(-mkt); e.mkt += mkt; e.rep = clamp(e.rep + R(2, 6)); return `Você investiu ${fmt(mkt)} em marketing para ${e.nome}.`; } },
+    { t: `➕ Contratar funcionário (${e.func}/${ideal})`, f: () => { e.func++; return `Você contratou mais uma pessoa para ${e.nome}.`; } },
+  ];
+  if (e.func > 0) op.push({ t: '➖ Demitir funcionário', f: () => { e.func--; e.rep = clamp(e.rep - 1); return `Você demitiu um funcionário de ${e.nome}.`; } });
+  if (e.filiais < MAX_UNIDADES) op.push({ t: `🏬 Abrir nova unidade (${fmtCurto(filial)})`, off: V.dinheiro < filial, f: () => { if (V.dinheiro < filial) return 'Dinheiro insuficiente.'; din(-filial); e.filiais++; e.func += n.func; mod({ feliz: 5 }); return `🏬 ${e.nome} abriu a ${e.filiais}ª unidade!`; } });
+  if (e.caixa > 0) op.push({ t: `💰 Retirar o caixa (${fmtCurto(e.caixa)})`, f: () => { const x = e.caixa; e.caixa = 0; din(x); return `Você retirou ${fmt(x)} do caixa de ${e.nome}.`; } });
+  if (e.caixa < 0) { const x = Math.min(-e.caixa, Math.max(0, V.dinheiro)); if (x > 0) op.push({ t: `🩹 Cobrir o caixa (${fmtCurto(x)})`, f: () => { din(-x); e.caixa += x; return `Você colocou ${fmt(x)} para cobrir as contas de ${e.nome}.`; } }); }
+  op.push({ t: `🤝 Vender a empresa (${fmtCurto(valorEmpresa(e))})`, ruim: true, f: () => venderEmpresa(e, valorEmpresa(e)) });
+  op.push({ t: '🔒 Fechar a empresa', ruim: true, f: () => fecharEmpresa(e) });
+  op.push({ t: 'Fechar', f: () => '' });
+  modal({ titulo: `${n.icone} ${e.nome}`,
+    html: `<div class="empresa-info"><p class="mini">${n.nome} · ${e.filiais} ${e.filiais === 1 ? 'unidade' : 'unidades'} · ${e.func} funcionários (ideal ${ideal}) · ${DEDICACAO[e.dedic].nome}${e.socio ? ` · sócio(a) ${esc(e.socio.nome)} (30%)` : ''}</p>
+      <div class="stat"><span>Reputação</span>${barra(e.rep)}<b>${e.rep}</b></div>
+      <div class="row-between"><span>Caixa</span><b class="${e.caixa < 0 ? 'neg' : ''}">${fmt(e.caixa)}</b></div>
+      ${e.ultimo ? `<div class="row-between"><span>Último ano</span><b>${fmtCurto(e.ultimo.fat)} · ${e.ultimo.lucro >= 0 ? 'lucro' : 'prejuízo'} ${fmtCurto(Math.abs(e.ultimo.lucro))}</b></div>` : ''}
+      <div class="row-between"><span>Valor da empresa</span><b>${fmt(valorEmpresa(e))}</b></div></div>`,
+    opcoes: op });
 }
 
 // ---------- conquistas (valem para todas as vidas do aparelho)
@@ -493,6 +704,291 @@ function checaConquistas() {
       toast(`🏆 Conquista desbloqueada: ${c.nome}`);
     }
   }
+}
+
+// =====================================================================
+//  CNH (categorias A e B, pontos e suspensão)
+// =====================================================================
+const catVeiculo = (b) => { const d = VEICULOS.find((x) => x.id === b.id); return (d && d.cat) || 'B'; };
+const podeDirigir = (cat) => !!(V.hab[cat] && !V.hab.susp && !V.hab.recicl);
+function syncCnh() { V.cnh = !!((V.hab.A || V.hab.B) && !V.hab.susp && !V.hab.recicl); }
+
+function multa(pts, valor, motivo) {
+  din(-valor);
+  let t = `${motivo}: multa de ${fmt(valor)}`;
+  const h = V.hab;
+  if (h.A || h.B) {
+    h.pontos += pts;
+    t += ` e ${pts} pontos na CNH (${h.pontos}/20)`;
+    if (h.pontos >= 20 && !h.susp) { h.susp = 1; h.recicl = true; h.pontos = 0; t += '. 🚫 Sua CNH foi suspensa por 1 ano'; mod({ feliz: -6 }); }
+  }
+  syncCnh();
+  return t + '.';
+}
+
+// Dirigir sem a categoria certa: blitz, multa gravíssima e apreensão
+function blitz(b, cat) {
+  const semCnh = !(V.hab.A || V.hab.B);
+  const t = multa(7, 2934, `🚨 Blitz! Você dirigia ${semCnh ? 'sem CNH' : `sem a categoria ${cat}`}`);
+  din(-1200);
+  mod({ feliz: -6 });
+  return `${t} O ${b.nome.toLowerCase()} foi apreendido e o guincho e o pátio custaram R$ 1.200.`;
+}
+
+function anoCNH() {
+  const h = V.hab;
+  if (h.susp > 0) { h.susp--; if (!h.susp) add('🪪 Sua suspensão acabou. Faça o curso de reciclagem na autoescola para voltar a dirigir.'); }
+  h.pontos = Math.max(0, h.pontos - 6);
+  if (V.idade >= 18) for (const b of veiculos()) {
+    const cat = catVeiculo(b);
+    if (!podeDirigir(cat) && P(0.12)) { add(blitz(b, cat), 'bad'); break; }
+  }
+  syncCnh();
+}
+
+const CATS_CNH = { A: { nome: 'Categoria A (moto)', preco: 1900 }, B: { nome: 'Categoria B (carro)', preco: 3200 }, AB: { nome: 'Categorias A + B', preco: 4600 } };
+function autoescola() {
+  const h = V.hab;
+  if (h.susp > 0) return `Sua CNH está suspensa por mais ${h.susp} ${h.susp === 1 ? 'ano' : 'anos'}.`;
+  if (h.recicl) {
+    modal({ titulo: '🚦 Curso de reciclagem', texto: 'Para voltar a dirigir, você precisa fazer o curso de reciclagem e passar na prova.',
+      opcoes: [
+        { t: 'Fazer o curso (R$ 900)', off: V.dinheiro < 900, f: () => { din(-900); if (P(0.8 + sorte())) { h.recicl = false; h.pontos = 0; syncCnh(); return '🪪 Você passou na reciclagem e pode dirigir de novo!'; } return 'Você reprovou na prova da reciclagem. Tente de novo.'; } },
+        { t: 'Agora não', f: () => '' },
+      ] });
+    return '';
+  }
+  const m = h.matric;
+  if (m) {
+    const nomes = m.cats.join(' + ');
+    if (m.etapa === 'teorica') {
+      modal({ titulo: '📝 Prova teórica', texto: `Processo da CNH ${nomes}. Primeiro, a prova de legislação de trânsito (30 questões).`,
+        opcoes: [
+          { t: m.refazer ? 'Refazer a prova (taxa R$ 120)' : 'Fazer a prova', off: m.refazer && V.dinheiro < 120, f: () => {
+            if (m.refazer) din(-120);
+            if (P(0.3 + V.st.intel / 110 + sorte())) { m.etapa = 'pratica'; m.refazer = false; mod({ feliz: 3 }); return `✅ Você acertou ${R(21, 30)} de 30 e passou na prova teórica! Agora vêm as aulas e a prova prática.`; }
+            m.refazer = true; mod({ feliz: -3 }); return `❌ Você acertou só ${R(10, 20)} de 30 na prova teórica. Vai ter que refazer.`;
+          } },
+          { t: 'Estudar mais antes', f: () => '' },
+        ] });
+    } else {
+      modal({ titulo: '🚗 Prova prática', texto: `Hora da prova prática da CNH ${nomes}. O examinador já está no banco do passageiro.`,
+        opcoes: [
+          { t: m.refazer ? 'Remarcar a prova (taxa R$ 250)' : 'Fazer a prova', off: m.refazer && V.dinheiro < 250, f: () => {
+            if (m.refazer) din(-250);
+            const nervoso = R(-15, 15) / 100;
+            if (P(0.5 + nervoso + sorte() + (V.st.feliz - 50) / 300)) {
+              m.cats.forEach((c) => (h[c] = true)); h.matric = null; syncCnh(); mod({ feliz: 8 });
+              return `🪪 Aprovado(a)! Você tirou a CNH ${nomes}.`;
+            }
+            m.refazer = true; mod({ feliz: -4 });
+            return `❌ Reprovou na prática: ${pick(['deixou o carro morrer na rampa', 'subiu na calçada na baliza', 'esqueceu de dar seta', 'passou direto pela placa de PARE', 'ficou tão nervoso(a) que ligou o limpador de para-brisa'])}.`;
+          } },
+          { t: 'Fazer mais aulas antes', f: () => '' },
+        ] });
+    }
+    return '';
+  }
+  // B primeiro (a mais útil); A + B só para quem ainda não tem nenhuma
+  const ops = ['B', 'A', 'AB'].filter((k) => (k === 'AB' ? !h.A && !h.B : !h[k])).map((k) => [k, CATS_CNH[k]])
+    .map(([k, c]) => ({ t: `${c.nome} · ${fmt(c.preco)}`, off: V.dinheiro < c.preco, f: () => {
+      if (V.dinheiro < c.preco) return 'Dinheiro insuficiente.';
+      din(-c.preco); h.matric = { cats: k.split('').filter((x) => !h[x]), etapa: 'teorica', refazer: false };
+      return `🚦 Você se matriculou na autoescola (${c.nome.toLowerCase()}).`;
+    } }));
+  if (!ops.length) return 'Você já tem CNH nas categorias A e B.';
+  modal({ titulo: '🚦 Autoescola', texto: 'Escolha a categoria. O processo tem prova teórica e prova prática.', opcoes: [...ops, { t: 'Voltar', f: () => '' }] });
+  return '';
+}
+
+// =====================================================================
+//  VEÍCULOS: troca e passeio
+// =====================================================================
+function trocarCarro(i) {
+  const b = V.bens[i];
+  if (!b || b.tipo !== 'veiculo') return;
+  const entrada = Math.round(valorBem(b) * 0.9);
+  const ops = VEICULOS.filter((x) => x.id !== b.id && x.preco > entrada && x.preco - entrada <= Math.max(0, V.dinheiro))
+    .map((x) => ({ t: `${x.icone} ${x.nome} (+${fmtCurto(x.preco - entrada)})`, f: () => {
+      const idx = V.bens.indexOf(b);
+      const dif = x.preco - entrada;
+      if (idx < 0 || V.dinheiro < dif) return 'A troca não deu certo.';
+      din(-dif);
+      V.bens.splice(idx, 1, { tipo: 'veiculo', id: x.id, nome: x.nome, compra: x.preco, anos: 0 });
+      V.marcos.trocas = (V.marcos.trocas || 0) + 1;
+      mod({ feliz: R(5, 10) });
+      const aviso = podeDirigir(x.cat || 'B') ? '' : ` Cuidado: você não tem CNH categoria ${x.cat || 'B'}.`;
+      return `🔑 Seu ${b.nome.toLowerCase()} entrou como ${fmt(entrada)} de entrada e você saiu com: ${x.nome}!${aviso}`;
+    } }));
+  modal({ titulo: '🔄 Trocar de veículo', texto: `A loja aceita seu ${b.nome.toLowerCase()} por ${fmt(entrada)} como entrada. Saldo: ${fmt(V.dinheiro)}.${ops.length ? '' : ' Nenhum modelo cabe no seu bolso agora.'}`,
+    opcoes: [...ops, { t: 'Cancelar', f: () => '' }] });
+}
+
+function passeio() {
+  const b = pick(veiculos());
+  const cat = catVeiculo(b);
+  mod({ feliz: R(2, 6) });
+  if (!podeDirigir(cat) && P(0.25)) return blitz(b, cat);
+  if (P(0.06)) return multa(pick([4, 5, 7]), pick([130, 195, 880]), '📸 No passeio, um radar te pegou');
+  if (P(0.025)) { mod({ saude: -R(5, 20), feliz: -6 }); b.anos += 2; return `💥 Você bateu o ${b.nome.toLowerCase()} num poste. Machucou e o veículo desvalorizou.`; }
+  if (P(0.06)) {
+    if (!parceiro() && V.idade >= 18 && P(0.4 + V.st.beleza / 300)) {
+      const sexo = V.sexo === 'M' ? 'F' : 'M', p = novaPessoa('parceiro', { sexo, idadeBase: V.idade, rel: R(50, 70) });
+      return `No posto de gasolina você conheceu ${p.nome}. Trocaram telefone e começaram a namorar!`;
+    }
+    const a = novaPessoa('amigo', { idadeBase: V.idade });
+    return `Você deu carona para ${a.nome} e viraram amigos.`;
+  }
+  return `Você ${pick(['pegou a estrada no fim de tarde', 'deu uma volta pela orla', 'rodou pela cidade ouvindo música alta', 'foi tomar sorvete do outro lado da cidade'])} com seu ${b.nome.toLowerCase()}.`;
+}
+
+// =====================================================================
+//  CHEFE E COLEGAS
+// =====================================================================
+function criarChefe(t, novo) {
+  if (!t || t.publico) return;
+  const sexo = P(0.5) ? 'M' : 'F';
+  t.chefe = { nome: nomeAleatorio(sexo), sobrenome: pick(SOBRENOMES), sexo, idade: R(30, 58), rel: novo ? R(35, 55) : R(35, 60) };
+  if (!novo || !t.colegas) t.colegas = Array.from({ length: R(1, 2) }, () => { const s = P(0.5) ? 'M' : 'F'; return { nome: nomeAleatorio(s), sexo: s, rel: R(40, 70) }; });
+}
+const afinidade = () => (V.trab && V.trab.chefe ? V.trab.chefe.rel : 50);
+const bonusPos = () => Math.min(0.2, (V.edu.posFeitas || []).length * 0.08);
+
+function acaoChefe(a) {
+  const t = V.trab, c = t && t.chefe;
+  if (!c) return;
+  const lim = (k, n) => { if (usos(k) >= n) { toast('Você já fez isso o bastante este ano.'); return false; } usar(k); return true; };
+  switch (a) {
+    case 'chefeConversar': if (lim('chefeConversar', 2)) acao(() => { c.rel = clamp(c.rel + R(2, 6)); return `Você conversou com ${c.nome} sobre ${pick(['o projeto novo', 'futebol', 'os filhos dele(a)', 'as metas do trimestre', 'a série do momento'])}.`; }); break;
+    case 'chefeAlmoco': if (V.dinheiro < 120) { toast('Você precisa de R$ 120.'); break; } if (lim('chefeAlmoco', 1)) acao(() => { din(-120); c.rel = clamp(c.rel + R(5, 10)); return `Você chamou ${c.nome} para almoçar e pagou a conta. Rendeu um papo ótimo.`; }); break;
+    case 'puxarSaco': if (lim('puxarSaco', 2)) acao(() => {
+      c.rel = clamp(c.rel + R(3, 9));
+      if (P(0.35)) { (t.colegas || []).forEach((x) => (x.rel = clamp(x.rel - 12))); karma(-1); return `Você elogiou a gravata de ${c.nome} três vezes. Os colegas reviraram os olhos.`; }
+      if (P(0.15)) { c.rel = clamp(c.rel - 12); return `${c.nome} percebeu a bajulação e não gostou.`; }
+      return `${c.nome} adorou seus elogios.`;
+    }); break;
+    case 'feedback': if (lim('feedback', 1)) acao(() => {
+      if (c.rel >= 40) { t.desemp = clamp(t.desemp + R(3, 7)); c.rel = clamp(c.rel + 2); return `${c.nome} te deu dicas sinceras. ${t.desemp >= 70 ? 'Disse que você está no caminho da promoção!' : 'Você sabe onde melhorar.'}`; }
+      return `${c.nome} respondeu "está tudo ótimo" sem nem olhar pra você. Mau sinal.`;
+    }); break;
+  }
+}
+
+// =====================================================================
+//  CONCURSOS PÚBLICOS
+// =====================================================================
+function reqConcurso(c) {
+  const falta = [];
+  if (V.idade < c.idade) falta.push(`idade mínima ${c.idade}`);
+  if (V.edu.form < c.form) falta.push(['', 'ensino fundamental', 'ensino médio', 'faculdade'][c.form]);
+  if (c.curso && !V.edu.cursos.includes(c.curso)) falta.push(`formação em ${cursoPorId(c.curso).nome}`);
+  if (c.saude && V.st.saude < c.saude) falta.push(`saúde ${c.saude}+ (teste físico)`);
+  return falta;
+}
+const chanceConcurso = (c) => clamp((0.08 + (V.st.intel - c.dif) / 70 + (V.concurso.preparo - 50) / 90 + sorte()) * 100, 2, 85) / 100;
+
+function tomarPosse(c) {
+  const [cargo, sal] = c.cargos[0];
+  V.trab = { id: c.id, cargo, nivel: 0, salario: sal, anos: 0, anosCargo: 0, desemp: 60, publico: true };
+  V.aposentado = false;
+  V.concurso.espera = null;
+  mod({ feliz: 15 });
+  return `🏛️ Você tomou posse como ${cargo}! Salário de ${fmt(sal)}/ano e estabilidade.`;
+}
+function oferecerPosse(c, texto) {
+  modal({ titulo: `🏛️ ${c.nome}`, texto,
+    opcoes: [
+      { t: 'Tomar posse', f: () => tomarPosse(c) },
+      { t: 'Recusar a vaga', f: () => 'Você recusou a nomeação.' },
+    ] });
+}
+
+function prestarConcurso(id) {
+  const c = concursoPorId(id);
+  if (reqConcurso(c).length) return toast('Você não cumpre os requisitos.');
+  if (usos('conc_' + id) >= 1) return toast('Só tem uma prova por ano para esse concurso.');
+  if (V.dinheiro < c.taxa) return toast(`A inscrição custa ${fmt(c.taxa)}.`);
+  usar('conc_' + id);
+  din(-c.taxa);
+  const p = chanceConcurso(c);
+  const r = Math.random();
+  if (r < p) {
+    save(); render();
+    oferecerPosse(c, `🎉 Você foi APROVADO(A) dentro das vagas, em ${R(1, 40)}º lugar! Quer tomar posse como ${c.cargos[0][0]}?`);
+  } else if (r < p + Math.max(0.08, p * 0.8)) {
+    V.concurso.espera = { id, anos: 2 };
+    acao(() => (mod({ feliz: 4 }), `📋 Você foi aprovado(a) em ${c.nome}, mas fora das vagas (${R(41, 300)}º lugar). Se abrirem vagas, você pode ser chamado(a) nos próximos 2 anos.`));
+  } else {
+    acao(() => (mod({ feliz: -4 }), `❌ Você não passou em ${c.nome}. ${V.concurso.preparo < 50 ? 'Precisa estudar mais.' : 'Foi por pouco!'}`));
+  }
+}
+
+function acaoConcurso(a) {
+  const lim = (k, n) => { if (usos(k) >= n) { toast('Você já fez isso o bastante este ano.'); return false; } usar(k); return true; };
+  if (a === 'estudarConc' && lim('estudarConc', 2)) acao(() => { V.concurso.preparo = clamp(V.concurso.preparo + R(5, 10)); V.concurso.estudou = V.idade; mod({ feliz: -2, intel: R(0, 1) }); return 'Você passou o fim de semana resolvendo questões de provas antigas.'; });
+  if (a === 'cursinho') {
+    if (V.dinheiro < 4000) return toast('O cursinho custa R$ 4.000.');
+    if (lim('cursinho', 1)) acao(() => { din(-4000); V.concurso.preparo = clamp(V.concurso.preparo + R(12, 20)); V.concurso.estudou = V.idade; mod({ feliz: -3, intel: R(1, 2) }); return 'Você fez um ano de cursinho preparatório para concursos.'; });
+  }
+}
+
+function anoConcurso() {
+  const k = V.concurso;
+  if (k.estudou < V.idade - 1 && k.preparo > 0) k.preparo = clamp(k.preparo - R(4, 8));
+  if (k.espera) {
+    const c = concursoPorId(k.espera.id);
+    if (P(0.4)) { k.espera = null; fila.push({ titulo: `📬 Nomeação: ${c.nome}`, texto: `Abriram novas vagas e você foi chamado(a)! Quer tomar posse como ${c.cargos[0][0]}?`,
+      opcoes: [{ t: 'Tomar posse', f: () => tomarPosse(c) }, { t: 'Recusar a vaga', f: () => 'Você recusou a nomeação.' }] }); }
+    else if (--k.espera.anos <= 0) { add(`O prazo do concurso de ${c.nome} venceu e você não foi chamado(a).`, 'bad'); k.espera = null; }
+  }
+}
+
+// Servidor público: estabilidade e progressão por tempo
+function anoServidor(t, c) {
+  t.salario = Math.round(t.salario * 1.03);
+  if (t.anosCargo >= 5 && t.nivel < c.cargos.length - 1) {
+    t.nivel++; t.anosCargo = 0; t.cargo = c.cargos[t.nivel][0];
+    t.salario = Math.max(t.salario, c.cargos[t.nivel][1]);
+    mod({ feliz: 5 });
+    add(`📈 Progressão na carreira: agora você é ${t.cargo} (${fmt(t.salario)}/ano).`, 'good');
+  }
+  if (t.desemp < 5 && P(0.05)) { add('⚖️ Um processo administrativo terminou na sua exoneração.', 'bad'); V.trab = null; mod({ feliz: -15 }); }
+  if (V.idade >= 75 && V.trab) { add('Você chegou aos 75 e foi aposentado(a) compulsoriamente.'); aposentar(); }
+}
+
+// =====================================================================
+//  PÓS-GRADUAÇÃO E HORA EXTRA
+// =====================================================================
+function matricularPos(id) {
+  const x = posPorId(id);
+  if (V.edu.pos) return toast('Você já está fazendo uma pós.');
+  if (x.dif) {
+    if (usos('posSel') >= 1) return toast('A seleção do mestrado é uma vez por ano.');
+    usar('posSel');
+    if (!P(clamp(((V.st.intel - x.dif) / 40 + 0.5) * 100, 5, 90) / 100)) return acao(() => 'Você não passou na seleção do mestrado.');
+  }
+  acao(() => { V.edu.pos = { id, ano: 0, custo: x.custo }; return `📜 Você começou: ${x.nome}${x.custo ? ` (${fmt(x.custo)}/ano)` : ' com bolsa'}.`; });
+}
+function anoPos() {
+  const p = V.edu.pos;
+  if (!p) return;
+  const x = posPorId(p.id);
+  if (p.custo) { din(-p.custo); add(`📜 Mensalidades da pós: -${fmt(p.custo)}`, 'money'); }
+  p.ano++;
+  mod({ intel: R(1, 3) });
+  if (p.ano >= x.anos) {
+    V.edu.posFeitas.push(p.id); V.edu.pos = null; mod({ feliz: 6 });
+    if (V.trab && !V.trab.publico) V.trab.desemp = clamp(V.trab.desemp + 10);
+    if (V.trab && V.trab.publico) V.trab.salario = Math.round(V.trab.salario * 1.05);
+    add(`📜 Você concluiu: ${x.nome}!`, 'good');
+  }
+}
+function horaExtra() {
+  const t = V.trab;
+  if (!t) return;
+  if (usos('horaExtra') >= 2) return toast('Você já fez hora extra demais este ano.');
+  usar('horaExtra');
+  acao(() => { const x = Math.round(t.salario * 0.04); din(x); t.desemp = clamp(t.desemp + 2); mod({ saude: -R(1, 3), feliz: -2 }); return `⏱️ Você fez hora extra o mês inteiro e ganhou ${fmt(x)}.`; });
 }
 
 // ---------- modal
@@ -560,8 +1056,8 @@ const ATIVIDADES = [
   { id: 'cassino', icone: '🎰', nome: 'Cassino', desc: 'Dobro ou nada', min: 18, custo: 0, max: 3, f: cassino },
   { id: 'plastica', icone: '💉', nome: 'Plástica', desc: 'Aparência (com risco)', min: 18, custo: 15000, max: 1,
     f: () => P(0.85) ? (mod({ beleza: R(8, 18) }), 'A cirurgia plástica foi um sucesso!') : (mod({ beleza: -10, saude: -10 }), 'A plástica deu errado...') },
-  { id: 'autoescola', icone: '🚦', nome: 'Autoescola', desc: 'Tirar a CNH', min: 18, custo: 3200, max: 1, cond: () => !V.cnh,
-    f: () => { if (P(0.5 + V.st.intel / 200)) { V.cnh = true; mod({ feliz: 6 }); return '🪪 Você passou na prova e tirou a carteira de motorista!'; } mod({ feliz: -4 }); return 'Você reprovou na prova prática. Tente de novo no ano que vem.'; } },
+  { id: 'autoescola', icone: '🚦', nome: 'Autoescola', desc: 'CNH A e B, provas e reciclagem', min: 18, custo: 0, max: 3, cond: () => !(V.hab.A && V.hab.B) || V.hab.recicl || V.hab.susp, f: autoescola },
+  { id: 'passeio', icone: '🛣️', nome: 'Dar uma volta', desc: 'Passear de carro ou moto', min: 18, custo: 0, max: 2, cond: () => veiculos().length > 0, f: passeio },
   { id: 'voluntario', icone: '🤲', nome: 'Voluntariado', desc: 'Ajudar os outros', min: 12, custo: 0, max: 1,
     f: () => { mod({ feliz: R(3, 7) }); karma(R(1, 3)); return `Você foi voluntário(a) em ${pick(['um abrigo de animais', 'um asilo', 'uma ONG de reforço escolar', 'uma cozinha solidária'])}.`; } },
 ];
@@ -661,6 +1157,7 @@ function candidatar(id) {
     if (!P(clamp(p * 100, 5, 95) / 100)) { mod({ feliz: -2 }); return `A vaga em ${emp.nome} ficou com outra pessoa.`; }
     const [cargo, sal] = emp.cargos[0];
     V.trab = { id, cargo, nivel: 0, salario: Math.round(sal * (1 + R(-5, 8) / 100)), anos: 0, anosCargo: 0, desemp: 55 };
+    criarChefe(V.trab);
     V.aposentado = false;
     mod({ feliz: 8 });
     return `💼 Você foi contratado(a) como ${cargo}! Salário: ${fmt(V.trab.salario)}/ano.`;
@@ -721,6 +1218,7 @@ function ocupacao() {
   if (V.escola === 'fund') return 'Ensino fundamental';
   if (V.escola === 'medio') return 'Ensino médio';
   if (V.escola === 'eja') return 'Supletivo';
+  if (V.empresas && V.empresas.length) return `Empresário(a) · ${V.empresas[0].nome}`;
   if (V.aposentado) return 'Aposentado(a)';
   if (V.idade < 6) return 'Brincando';
   return 'Desempregado(a)';
@@ -786,7 +1284,8 @@ function telaVida() {
 // ---------- Carreira
 function telaCarreira() {
   if (V.idade < 6) return `<section><div class="card center"><div class="big-emoji">🧸</div><p>Você ainda é pequeno(a) demais. Por enquanto, sua ocupação é brincar e crescer.</p></div></section>`;
-  let h = '<section>';
+  // seções montadas separadamente e exibidas na ordem: trabalho, negócio, estudos, concursos, vagas
+  let h = '';
   // escola
   if (V.escola) {
     const nome = { fund: 'Ensino fundamental', medio: 'Ensino médio', eja: 'Supletivo (EJA)' }[V.escola];
@@ -806,35 +1305,47 @@ function telaCarreira() {
       <div class="stat"><span>Ano ${V.edu.facul.ano + 1} de ${c.anos}</span>${barra((V.edu.facul.ano / c.anos) * 100, 'ok')}</div>
       <div class="acts"><button class="btn" data-a="estudarF">📖 Estudar mais</button><button class="btn danger" data-a="trancar">Trancar o curso</button></div></div>`;
   } else if (V.edu.form >= 2 && V.idade >= 17) {
-    h += `<h3>🎓 Faculdade</h3><div class="list">${CURSOS.map((c) => {
+    h += `<details class="secao"${!V.edu.cursos.length && !V.trab ? ' open' : ''}><summary><h3>🎓 Faculdade</h3><span class="mini">${CURSOS.length} cursos</span></summary><div class="list">${CURSOS.map((c) => {
       const feito = V.edu.cursos.includes(c.id);
       return `<div class="item"><div><b>${c.nome}</b><div class="mini">${c.anos} anos · dificuldade ${c.dif} · particular ${fmtCurto(c.custo)}/ano</div></div>
         ${feito ? '<span class="tag ok">Formado(a)</span>' : `<button class="btn small" data-vest="${c.id}">Vestibular</button>`}</div>`;
-    }).join('')}</div>`;
+    }).join('')}</div></details>`;
   }
-  if (V.edu.cursos.length) h += `<p class="muted">Formação: ${V.edu.cursos.map((id) => cursoPorId(id).nome).join(', ')}</p>`;
+  if (V.edu.cursos.length) h += `<p class="formacao mini">🎓 Formação: ${V.edu.cursos.map((id) => cursoPorId(id).nome).join(', ')}</p>`;
+  const estudos = h;
+  h = '';
   // trabalho
   if (V.trab) {
     const t = V.trab, emp = empregoPorId(t.id);
-    h += `<h3>💼 Trabalho</h3><div class="card"><div class="row-between"><b>${emp.icone} ${t.cargo}</b><span class="tag">${emp.nome}</span></div>
+    h += `<h3>💼 Trabalho</h3><div class="card trabalho"><div class="row-between"><b>${emp.icone} ${t.cargo}</b><span class="tag">${emp.nome}</span></div>
       <div class="mini">${fmt(t.salario)}/ano · ${t.anos} ${t.anos === 1 ? 'ano' : 'anos'} na empresa</div>
       <div class="stat"><span>Desempenho</span>${barra(t.desemp)}<b>${t.desemp}%</b></div>
       <div class="acts">
         <button class="btn" data-a="duro">💪 Trabalhar duro</button>
-        <button class="btn" data-a="aumento">💰 Pedir aumento</button>
+        ${t.publico ? '' : '<button class="btn" data-a="aumento">💰 Pedir aumento</button>'}
+        <button class="btn" data-a="horaExtra">⏱️ Hora extra</button>
         ${V.idade >= 60 ? '<button class="btn" data-a="aposentar">🏖️ Aposentar</button>' : ''}
-        <button class="btn danger" data-a="demitir">Pedir demissão</button>
+        <button class="btn danger" data-a="demitir">${t.publico ? 'Pedir exoneração' : 'Pedir demissão'}</button>
       </div></div>`;
+    h += secaoChefe();
   }
+  h += secaoNegocios();
+  h += estudos;
+  h += secaoPos();
+  h += secaoConcursos();
   if (V.idade >= 14) {
-    h += `<h3>📋 Vagas</h3><div class="list">${EMPREGOS.filter((e) => !V.trab || e.id !== V.trab.id).map((e) => {
+    const vagas = EMPREGOS.filter((e) => !V.trab || e.id !== V.trab.id);
+    const abertas = vagas.filter((e) => !requisitos(e).length);
+    // as vagas que você já pode pegar aparecem primeiro
+    const ordem = [...abertas, ...vagas.filter((e) => requisitos(e).length)];
+    h += `<details class="secao"${V.trab || V.edu.facul ? '' : ' open'}><summary><h3>📋 Vagas de emprego</h3><span class="mini">${abertas.length} ${abertas.length === 1 ? 'disponível' : 'disponíveis'}</span></summary><div class="list">${ordem.map((e) => {
       const falta = requisitos(e);
       return `<div class="item ${falta.length ? 'off' : ''}"><div><b>${e.icone} ${e.cargos[0][0]}</b> <span class="mini">· ${e.nome}</span>
         <div class="mini">${falta.length ? 'Precisa: ' + falta.join(', ') : `${fmt(e.cargos[0][1])}/ano · até ${e.cargos[e.cargos.length - 1][0]}`}</div></div>
         ${falta.length ? '' : `<button class="btn small" data-vaga="${e.id}">Candidatar</button>`}</div>`;
-    }).join('')}</div>`;
+    }).join('')}</div></details>`;
   }
-  return h + '</section>';
+  return `<section class="carreira">${h}</section>`;
 }
 
 function acaoCarreira(a) {
@@ -850,10 +1361,14 @@ function acaoCarreira(a) {
     case 'trancar': modal({ titulo: 'Trancar o curso?', texto: 'Você perde o progresso do curso.', opcoes: [
       { t: 'Trancar', ruim: true, f: () => { V.edu.facul = null; return 'Você trancou a faculdade.'; } }, { t: 'Continuar', f: () => '' }] }); break;
     case 'duro': if (lim('duro', 2)) acao(() => { t.desemp = clamp(t.desemp + R(6, 12)); mod({ feliz: -2, saude: -1 }); return 'Você trabalhou até tarde e o chefe percebeu.'; }); break;
-    case 'aumento': if (lim('aumento', 1)) acao(() => { if (P(t.desemp / 140)) { t.salario = Math.round(t.salario * 1.1); return `Aumento aprovado! Agora você ganha ${fmt(t.salario)}/ano.`; } t.desemp = clamp(t.desemp - 10); return 'Seu chefe negou o aumento e ficou de cara feia.'; }); break;
+    case 'aumento': if (t.publico) { toast('No serviço público o salário segue o plano de carreira.'); break; } if (lim('aumento', 1)) acao(() => { if (P(t.desemp / 140 + (afinidade() - 50) / 200)) { t.salario = Math.round(t.salario * 1.1); return `Aumento aprovado! Agora você ganha ${fmt(t.salario)}/ano.`; } t.desemp = clamp(t.desemp - 10); return 'Seu chefe negou o aumento e ficou de cara feia.'; }); break;
     case 'aposentar': acao(() => { aposentar(); return ''; }); break;
     case 'demitir': modal({ titulo: 'Pedir demissão?', texto: `Você vai deixar o cargo de ${t.cargo}.`, opcoes: [
       { t: 'Pedir demissão', ruim: true, f: () => { V.trab = null; mod({ feliz: 2 }); return 'Você pediu demissão.'; } }, { t: 'Ficar', f: () => '' }] }); break;
+    case 'horaExtra': horaExtra(); break;
+    case 'estudarConc': case 'cursinho': acaoConcurso(a); break;
+    case 'chefeConversar': case 'chefeAlmoco': case 'puxarSaco': case 'feedback': acaoChefe(a); break;
+    case 'autoescola': fazerAtividade('autoescola'); break;
   }
 }
 
@@ -908,11 +1423,105 @@ function abrirPessoa(id) {
 }
 
 // ---------- Bens
+function secaoChefe() {
+  const t = V.trab;
+  if (!t) return '';
+  if (t.publico) {
+    const c = empregoPorId(t.id), prox = t.nivel < c.cargos.length - 1 ? `próxima progressão em ${Math.max(0, 5 - t.anosCargo)} ${5 - t.anosCargo === 1 ? 'ano' : 'anos'}` : 'topo da carreira';
+    return `<div class="card servidor"><b>🏛️ Servidor(a) público(a)</b><div class="mini">Estabilidade · progressão por tempo de serviço (${prox}) · aposentadoria de 80% do salário</div></div>`;
+  }
+  const c = t.chefe;
+  if (!c) return '';
+  return `<div class="card chefe"><div class="row-between"><b>${avatar(c.sexo, c.idade)} ${esc(c.nome)} ${esc(c.sobrenome || '')}</b><span class="tag">Chefe</span></div>
+    <div class="stat"><span>Afinidade</span>${barra(c.rel)}<b>${c.rel}%</b></div>
+    <div class="acts">
+      <button class="btn" data-a="chefeConversar">💬 Conversar</button>
+      <button class="btn" data-a="chefeAlmoco">🍽️ Almoço (R$ 120)</button>
+      <button class="btn" data-a="puxarSaco">🙇 Puxar saco</button>
+      <button class="btn" data-a="feedback">📝 Pedir feedback</button>
+    </div>
+    ${(t.colegas || []).length ? `<div class="colegas mini">Colegas: ${t.colegas.map((x) => `${esc(x.nome)} (${x.rel >= 60 ? '😊' : x.rel >= 35 ? '😐' : '😒'} ${x.rel})`).join(' · ')}</div>` : ''}
+  </div>`;
+}
+
+function secaoPos() {
+  if (V.edu.form < 3 || V.edu.facul) return '';
+  if (V.edu.pos) {
+    const x = posPorId(V.edu.pos.id);
+    return `<h3>📜 Pós-graduação</h3><div class="card"><b>${x.nome}</b><div class="stat"><span>Ano ${V.edu.pos.ano + 1} de ${x.anos}</span>${barra((V.edu.pos.ano / x.anos) * 100, 'ok')}</div></div>`;
+  }
+  return `<details class="secao"><summary><h3>📜 Pós-graduação</h3><span class="mini">${POS.length} opções</span></summary><div class="list">${POS.map((x) => {
+    const feito = V.edu.posFeitas.includes(x.id);
+    return `<div class="item"><div><b>${x.nome}</b><div class="mini">${x.anos} ${x.anos === 1 ? 'ano' : 'anos'} · ${x.custo ? fmtCurto(x.custo) + '/ano' : 'com bolsa, tem seleção'} · ajuda nas promoções</div></div>
+      ${feito ? '<span class="tag ok">Concluído</span>' : `<button class="btn small" data-pos="${x.id}">Matricular</button>`}</div>`;
+  }).join('')}</div></details>`;
+}
+
+function secaoConcursos() {
+  if (V.idade < 18 || V.edu.form < 2) return '';
+  const k = V.concurso;
+  let h = `<h3>🏛️ Concursos públicos</h3><div class="card concurso">
+    <div class="stat"><span>Preparo</span>${barra(k.preparo)}<b>${k.preparo}%</b></div>
+    ${k.espera ? `<p class="mini">📋 Aprovado(a) fora das vagas em ${esc(concursoPorId(k.espera.id).nome)}: aguardando ser chamado(a).</p>` : ''}
+    <div class="acts"><button class="btn" data-a="estudarConc">📖 Estudar para concurso</button><button class="btn" data-a="cursinho">🏫 Cursinho (R$ 4.000)</button></div>
+    <details class="secao dentro"${k.preparo >= 30 && !(V.trab && V.trab.publico) ? ' open' : ''}><summary><b>📋 Editais abertos</b><span class="mini">${CONCURSOS.length}</span></summary>`;
+  h += `<div class="list">${CONCURSOS.map((c) => {
+    const falta = reqConcurso(c), meu = V.trab && V.trab.id === c.id;
+    return `<div class="item ${falta.length ? 'off' : ''}"><div><b>${c.icone} ${c.cargos[0][0]}</b> <span class="mini">· ${c.nome}</span>
+      <div class="mini">${falta.length ? 'Precisa: ' + falta.join(', ') : `${fmt(c.cargos[0][1])}/ano · dificuldade ${c.dif} · chance hoje ~${Math.round(chanceConcurso(c) * 100)}%`}</div></div>
+      ${meu ? '<span class="tag ok">Seu cargo</span>' : falta.length ? '' : `<button class="btn small" data-conc="${c.id}">Prestar (${fmtCurto(c.taxa)})</button>`}</div>`;
+  }).join('')}</div></details></div>`;
+  return h;
+}
+
+function secaoCNH() {
+  if (V.idade < 18) return '';
+  const h = V.hab;
+  let status = 'Sem CNH';
+  if (h.susp) status = `🚫 Suspensa (${h.susp} ${h.susp === 1 ? 'ano' : 'anos'})`;
+  else if (h.recicl) status = '⚠️ Precisa do curso de reciclagem';
+  else if (h.A || h.B) status = '✅ Válida';
+  const proc = h.matric ? `<p class="mini">🚦 Em andamento: CNH ${h.matric.cats.join(' + ')} · próxima etapa: prova ${h.matric.etapa === 'teorica' ? 'teórica' : 'prática'}</p>` : '';
+  return `<h3>🪪 Carteira de motorista</h3><div class="card cnh">
+    <div class="row-between"><span>Categorias</span><span><span class="tag ${h.A ? 'ok' : ''}">A ${h.A ? '✓' : '✗'}</span> <span class="tag ${h.B ? 'ok' : ''}">B ${h.B ? '✓' : '✗'}</span></span></div>
+    <div class="row-between"><span>Situação</span><b>${status}</b></div>
+    ${h.A || h.B ? `<div class="stat"><span>Pontos</span>${barra(100 - h.pontos * 5)}<b>${h.pontos}/20</b></div>` : ''}
+    ${proc}
+    ${!(h.A && h.B) || h.recicl ? '<button class="btn" data-a="autoescola">🚦 Ir à autoescola</button>' : ''}
+  </div>`;
+}
+
 function secaoInvest() {
   if (V.idade < 18) return '';
-  return `<h3>💹 Investimentos</h3><div class="list">${Object.entries(INVEST).map(([id, i]) => `<div class="item">
-    <div><b>${i.icone} ${i.nome}</b><div class="mini">${i.desc} · aplicado ${fmt(V.invest[id])}</div></div>
-    <button class="btn small" data-inv="${id}">Gerenciar</button></div>`).join('')}</div>`;
+  const grupos = [...new Set(ATIVOS.map((a) => a.grupo))];
+  const h = V.mercado.humor;
+  let out = `<h3>💹 Investimentos</h3><div class="card invest-resumo"><div class="row-between"><span>Total investido</span><b>${fmt(totalInvest())}</b></div>
+    ${V.idade > 18 ? `<div class="mini">${humorTexto(h)} no mercado no último ano.</div>` : ''}</div>`;
+  for (const g of grupos) {
+    out += `<div class="invest-grupo mini">${g}</div><div class="list">${ATIVOS.filter((a) => a.grupo === g).map((a) => {
+      const v = V.carteira[a.id] || 0, r = V.mercado.ret[a.id];
+      const varTxt = r === undefined ? '' : ` · <span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(r * 100))}%</span>`;
+      const extra = a.div ? ` · paga ${(a.div * 100).toFixed(1).replace('.', ',')}%/ano` : a.fixo !== undefined ? ` · ~${Math.round(a.fixo * 100)}%/ano` : '';
+      return `<div class="item ativo"><div><b>${a.icone} ${a.nome}</b><div class="mini">${v ? `você tem ${fmt(v)}` : 'nada aplicado'}${extra}${varTxt}</div></div>
+        <button class="btn small" data-inv="${a.id}">${v ? 'Negociar' : 'Comprar'}</button></div>`;
+    }).join('')}</div>`;
+  }
+  return out;
+}
+
+function secaoNegocios() {
+  if (V.idade < 18) return '';
+  let h = '<h3>🏪 Negócio próprio</h3>';
+  if (V.empresas.length) h += `<div class="list">${V.empresas.map((e) => {
+    const n = negocioPorId(e.tipo);
+    return `<button class="item empresa" data-emp="${e.uid}"><div class="grow"><b>${n.icone} ${esc(e.nome)}</b>
+      <div class="mini">${DEDICACAO[e.dedic].nome} · ${e.filiais} ${e.filiais === 1 ? 'unidade' : 'unidades'} · caixa ${fmtCurto(e.caixa)}${e.ultimo ? ` · ${e.ultimo.lucro >= 0 ? 'lucro' : 'prejuízo'} ${fmtCurto(Math.abs(e.ultimo.lucro))}/ano` : ''}</div>
+      ${barra(e.rep)}</div><span>›</span></button>`;
+  }).join('')}</div>`;
+  h += `<details class="abrir-negocio"><summary class="btn">➕ Abrir um negócio</summary><div class="list">${NEGOCIOS.map((n) => `<div class="item ${V.dinheiro < n.abertura ? 'off' : ''}">
+    <div><b>${n.icone} ${n.nome}</b><div class="mini">${fmtCurto(n.abertura)} para abrir · fatura ~${fmtCurto(n.fat)}/ano · risco ${n.risco >= 0.2 ? 'alto' : n.risco >= 0.12 ? 'médio' : 'baixo'}${n.curso ? ` · ${cursoPorId(n.curso).nome} ajuda` : ''}</div></div>
+    ${V.dinheiro >= n.abertura ? `<button class="btn small" data-abrirneg="${n.id}">Abrir</button>` : ''}</div>`).join('')}</div></details>`;
+  return h;
 }
 
 function secaoConquistas() {
@@ -927,41 +1536,59 @@ function secaoConquistas() {
 
 function telaBens() {
   const maior = V.idade >= 18;
-  let h = `<section><div class="card"><div class="row-between"><span>Saldo</span><b class="${V.dinheiro < 0 ? 'neg' : ''}">${fmt(V.dinheiro)}</b></div>
-    <div class="row-between"><span>Patrimônio</span><b>${fmt(patrimonio())}</b></div></div>`;
-  h += '<h3>🏠 Moradia</h3><div class="card">';
-  if (imoveis().length) h += '<p>Você mora em um imóvel próprio.</p>';
+  // ordem: resumo, moradia, seus bens, investimentos, CNH e por último as lojas (recolhíveis)
+  let h = `<section class="bens"><div class="card resumo">
+    <div class="saldo"><span class="mini">Saldo</span><b class="${V.dinheiro < 0 ? 'neg' : ''}">${fmt(V.dinheiro)}</b></div>
+    <div class="resumo-grid"><div><span class="mini">Patrimônio</span><b>${fmtCurto(patrimonio())}</b></div>
+      <div><span class="mini">Bens</span><b>${V.bens.length}</b></div></div></div>`;
+  h += '<h3>🏠 Moradia</h3><div class="card moradia">';
+  if (imoveis().some((b) => b.moro)) h += `<p>Você mora no seu imóvel: ${esc(imoveis().find((b) => b.moro).nome)}.</p>`;
   else if (V.moraComPais) h += `<p>Você mora com ${pais().length ? 'seus pais' : 'a família'}.</p>${maior ? '<button class="btn" data-a="sair">🧳 Sair de casa (aluguel R$ 18 mil/ano)</button>' : ''}`;
   else h += `<p>Você mora de aluguel.</p>${pais().length ? '<button class="btn" data-a="voltarCasa">Voltar a morar com os pais</button>' : ''}`;
   h += '</div>';
-  h += secaoInvest();
+  const depois = secaoInvest() + secaoCNH();
   if (V.bens.length) {
     h += `<h3>📦 Seus bens</h3><div class="list">${V.bens.map((b, i) => {
-      const d = b.tipo === 'veiculo' ? VEICULOS.find((x) => x.id === b.id) : IMOVEIS.find((x) => x.id === b.id);
-      return `<div class="item"><div><b>${d.icone} ${d.nome}</b><div class="mini">Vale ${fmt(valorBem(b))}${b.tipo === 'veiculo' ? ` · ${b.anos} ${b.anos === 1 ? 'ano' : 'anos'} de uso` : ''}</div></div>
-        <button class="btn small" data-vender="${i}">Vender</button></div>`;
+      const d = b.tipo === 'veiculo' ? VEICULOS.find((x) => x.id === b.id) : imovelInfo(b.id);
+      const situ = b.tipo === 'imovel' ? (b.moro ? ' · 🏡 você mora aqui' : b.alugado ? ' · 🔑 alugado' : ' · vazio') : '';
+      const botoes = b.tipo === 'veiculo' ? `<button class="btn small" data-trocar="${i}">Trocar</button>`
+        : b.moro ? '' : `${d.com ? '' : `<button class="btn small" data-morar="${i}">Morar</button>`}<button class="btn small" data-alugar="${i}">${b.alugado ? 'Desocupar' : 'Alugar'}</button>`;
+      return `<div class="item bem"><div><b>${d.icone} ${d.nome}</b><div class="mini">Vale ${fmt(valorBem(b))}${b.tipo === 'veiculo' ? ` · ${b.anos} ${b.anos === 1 ? 'ano' : 'anos'} de uso` : situ}</div></div>
+        <span class="row">${botoes}<button class="btn small" data-vender="${i}">Vender</button></span></div>`;
     }).join('')}</div>`;
   }
-  const loja = (titulo, lista, tipo) => `<h3>${titulo}</h3><div class="list">${lista.map((x) => `<div class="item ${!maior || V.dinheiro < x.preco ? 'off' : ''}">
-    <div><b>${x.icone} ${x.nome}</b><div class="mini">${fmt(x.preco)}${tipo === 'veiculo' ? ' · manutenção 4%/ano' : ' · IPTU 0,8%/ano, valoriza'}</div></div>
-    ${maior && V.dinheiro >= x.preco ? `<button class="btn small" data-comprar="${tipo}:${x.id}">Comprar</button>` : ''}</div>`).join('')}</div>`;
+  h += depois;
+  const loja = (titulo, lista, tipo) => {
+    const podeComprar = lista.filter((x) => maior && V.dinheiro >= x.preco).length;
+    return `<details class="secao"><summary><h3>${titulo}</h3><span class="mini">${maior ? `${podeComprar} ao seu alcance` : 'a partir dos 18'}</span></summary><div class="list">${lista.map((x) => `<div class="item ${!maior || V.dinheiro < x.preco ? 'off' : ''}">
+    <div><b>${x.icone} ${x.nome}</b><div class="mini">${fmt(x.preco)}${tipo === 'veiculo' ? ` · CNH ${x.cat || 'B'} · manutenção 4%/ano` : ' · IPTU 0,8%/ano, valoriza'}</div></div>
+    ${maior && V.dinheiro >= x.preco ? `<button class="btn small" data-comprar="${tipo}:${x.id}">Comprar</button>` : ''}</div>`).join('')}</div></details>`;
+  };
   if (!maior) h += '<p class="muted center">Você poderá comprar coisas quando fizer 18 anos.</p>';
+  h += '<h3 class="grupo">🛒 Comprar</h3>';
   h += loja('🚗 Veículos', VEICULOS, 'veiculo');
   h += loja('🏡 Imóveis', IMOVEIS, 'imovel');
+  h += loja('🏬 Imóveis comerciais', IMOVEIS_COM, 'imovel');
   return h + '</section>';
 }
 
 function comprar(chave) {
   const [tipo, id] = chave.split(':');
-  const x = (tipo === 'veiculo' ? VEICULOS : IMOVEIS).find((i) => i.id === id);
-  modal({ titulo: `${x.icone} ${x.nome}`, texto: `Comprar por ${fmt(x.preco)}?`, opcoes: [
+  const x = tipo === 'veiculo' ? VEICULOS.find((i) => i.id === id) : imovelInfo(id);
+  const semCat = tipo === 'veiculo' && !podeDirigir(x.cat || 'B');
+  modal({ titulo: `${x.icone} ${x.nome}`, texto: `Comprar por ${fmt(x.preco)}?${semCat ? ` ⚠️ Você não tem CNH categoria ${x.cat || 'B'} válida: dirigir sem ela dá multa gravíssima e apreensão.` : ''}`, opcoes: [
     { t: 'Comprar', f: () => {
       if (V.dinheiro < x.preco) return 'Dinheiro insuficiente.';
       din(-x.preco);
-      V.bens.push(tipo === 'veiculo' ? { tipo, id, nome: x.nome, compra: x.preco, anos: 0 } : { tipo, id, nome: x.nome, valor: x.preco });
-      if (tipo === 'imovel') V.moraComPais = false;
+      let extra = '';
+      if (tipo === 'veiculo') V.bens.push({ tipo, id, nome: x.nome, compra: x.preco, anos: 0 });
+      else {
+        const moro = !x.com && !imoveis().some((b) => b.moro);
+        V.bens.push({ tipo, id, nome: x.nome, valor: x.preco, moro, alugado: !moro });
+        if (moro) { V.moraComPais = false; extra = ' Você se mudou para lá.'; } else extra = ' Ele já foi colocado para alugar.';
+      }
       mod({ feliz: R(4, 10) });
-      return `${x.icone} Compra feita: ${x.nome}!`;
+      return `${x.icone} Compra feita: ${x.nome}!${extra}`;
     } },
     { t: 'Cancelar', f: () => '' }] });
 }
@@ -970,7 +1597,7 @@ function vender(i) {
   const b = V.bens[i];
   const valor = Math.round(valorBem(b) * (b.tipo === 'veiculo' ? 0.9 : 0.95));
   modal({ titulo: `Vender ${b.nome.toLowerCase()}?`, texto: `Você recebe ${fmt(valor)}.`, opcoes: [
-    { t: 'Vender', ruim: true, f: () => { V.bens.splice(i, 1); din(valor); if (b.tipo === 'imovel' && !imoveis().length) V.moraComPais = false; return `Você vendeu ${b.nome.toLowerCase()} por ${fmt(valor)}.`; } },
+    { t: 'Vender', ruim: true, f: () => { const k = V.bens.indexOf(b); if (k < 0) return ''; V.bens.splice(k, 1); din(valor); if (b.moro) V.moraComPais = false; return `Você vendeu ${b.nome.toLowerCase()} por ${fmt(valor)}.`; } },
     { t: 'Cancelar', f: () => '' }] });
 }
 
@@ -1043,6 +1670,13 @@ function ligar() {
   $$('[data-vender]').forEach((b) => (b.onclick = () => vender(+b.dataset.vender)));
   $$('[data-herdeiro]').forEach((b) => (b.onclick = () => continuarComo(+b.dataset.herdeiro)));
   $$('[data-inv]').forEach((b) => (b.onclick = () => abrirInvest(b.dataset.inv)));
+  $$('[data-conc]').forEach((b) => (b.onclick = () => prestarConcurso(b.dataset.conc)));
+  $$('[data-pos]').forEach((b) => (b.onclick = () => matricularPos(b.dataset.pos)));
+  $$('[data-trocar]').forEach((b) => (b.onclick = () => trocarCarro(+b.dataset.trocar)));
+  $$('[data-morar]').forEach((b) => (b.onclick = () => morarEm(+b.dataset.morar)));
+  $$('[data-alugar]').forEach((b) => (b.onclick = () => alternarAluguel(+b.dataset.alugar)));
+  $$('[data-emp]').forEach((b) => (b.onclick = () => abrirEmpresa(+b.dataset.emp)));
+  $$('[data-abrirneg]').forEach((b) => (b.onclick = () => abrirNegocio(b.dataset.abrirneg)));
   $$('[data-theme-opt]').forEach((b) => (b.onclick = () => { S.settings.theme = b.dataset.themeOpt; save(); render(); }));
   $$('[data-mode-opt]').forEach((b) => (b.onclick = () => { S.settings.mode = b.dataset.modeOpt; save(); render(); }));
   const imp = $('#importar');
@@ -1050,7 +1684,7 @@ function ligar() {
     try {
       const d = JSON.parse(await imp.files[0].text());
       if (!d || typeof d !== 'object' || !('cemiterio' in d)) throw 0;
-      S = Object.assign(novoEstado(), d); V = S.vida; save(); tab = 'vida'; render(); toast('Save importado!');
+      S = Object.assign(novoEstado(), d); V = S.vida; migrar(); save(); tab = 'vida'; render(); toast('Save importado!');
     } catch (_) { toast('Arquivo inválido.'); }
   };
 }
@@ -1058,7 +1692,7 @@ function ligar() {
 function clique(a) {
   switch (a) {
     case 'sair': acao(() => { V.moraComPais = false; mod({ feliz: 6 }); return '🧳 Você saiu da casa dos seus pais e foi morar de aluguel.'; }); break;
-    case 'voltarCasa': acao(() => { V.moraComPais = true; mod({ feliz: -4 }); return 'Você voltou a morar com seus pais.'; }); break;
+    case 'voltarCasa': acao(() => { imoveis().forEach((b) => (b.moro = false)); V.moraComPais = true; mod({ feliz: -4 }); return 'Você voltou a morar com seus pais.'; }); break;
     case 'novaVida': tab = 'nova'; render(); break;
     case 'verDiario': tab = 'vida'; $('.tabbar').classList.add('hidden'); { const v = $('#view'); v.innerHTML = telaVida() + '<section><button class="btn" id="volMorte">‹ Voltar</button></section>'; $('#volMorte').onclick = () => { tab = 'morte'; render(); }; const lg = $('#log'); lg.scrollTop = lg.scrollHeight; } break;
     case 'exportar': {
