@@ -121,8 +121,16 @@
       if (vagas) vagas.insertAdjacentHTML('beforebegin', html); else sec.insertAdjacentHTML('beforeend', html);
       return;
     }
-    if (!abas) { sec.insertAdjacentHTML('afterbegin', '<div class="sub-abas" role="tablist"></div>'); abas = sec.firstElementChild; }
-    const mostra = SUB.carreira === 'palco' || (!SUB.carreira && !V.trab) || !abas.children.length;
+    if (!abas) {
+      // a carreira tinha uma sub-aba só (ex.: criança na escola), então o app não desenhou pílulas:
+      // cria a pílula do conteúdo que já está na tela, senão ele fica inacessível atrás do Palco
+      const est = (V.escola || V.edu.facul) && !V.trab;
+      const [id, ic, nome] = est ? ['estudos', '🎓', 'Estudos'] : ['trabalho', '💼', 'Trabalho'];
+      sec.insertAdjacentHTML('afterbegin', `<div class="sub-abas" role="tablist"><button class="pilula sel" role="tab" aria-selected="true" data-sub="carreira:${id}"><i>${ic}</i><span>${nome}</span></button></div>`);
+      abas = sec.firstElementChild;
+    }
+    // quem está estudando abre nos estudos; o Palco só abre sozinho para quem não tem escola nem emprego
+    const mostra = SUB.carreira === 'palco' || (!SUB.carreira && !V.trab && !V.escola && !V.edu.facul);
     abas.insertAdjacentHTML('beforeend', `<button class="pilula pc-pilula${mostra ? ' sel' : ''}" role="tab" aria-selected="${mostra}" data-sub="carreira:palco"><i>🎤</i><span>Palco</span></button>`);
     if (!mostra) return;
     abas.querySelectorAll('.pilula').forEach((b) => { if (b.dataset.sub !== 'carreira:palco') { b.classList.remove('sel'); b.setAttribute('aria-selected', 'false'); } });
