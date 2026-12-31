@@ -1,0 +1,536 @@
+// =====================================================================
+//  Módulo: lendas (interface) · Fase 3
+//  Só desenha. As regras ficam nos módulos de back:
+//    E9  ORIGENS   → cartas de origem na tela Nova vida
+//    E8  DINASTIA  → card da família (Pessoas), carta para o herdeiro (morte)
+//    💡3 PROMESSAS → bloco "🤞 Promessas" na aba Vida
+//    💡5 REDENCAO  → card "🌱 Volta por cima" na aba Vida
+//    💡2 MUNDO     → faixa da era + folha de manchetes; linhas "📰" no diário
+//    💡6 cenas     → .sheet.cena (m.cena) e .sheet.carta
+//    💡8 S.lendas  → tela 🏛️ Mural de Lendas (telas.lendas, tab = 'lendas')
+//  Tudo tolerante: back ausente, null ou com erro = a parte não aparece.
+//  destino-ui.js monta estes blocos dentro de topoNova, topoVida e da
+//  tela de morte (globalThis.__lendasUI); aqui ficam secao('pessoas'),
+//  secao('ajustes'), telas.lendas e as decorações de modal.
+// =====================================================================
+'use strict';
+(function () {
+  function tente(fn, padrao) {
+    try { const r = fn(); return r === undefined || r === null ? padrao : r; } catch (e) { console.warn('[lendas-ui]', e); return padrao; }
+  }
+  // chama globalThis[obj][metodo](...args) sem quebrar se não existir
+  const back = (obj, metodo, ...args) => tente(() => {
+    const o = globalThis[obj];
+    return o && typeof o[metodo] === 'function' ? o[metodo](...args) : null;
+  }, null);
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  const num = (x, p = 0) => (typeof x === 'number' && isFinite(x) ? x : p);
+  const pct = (x) => Math.max(0, Math.min(100, Math.round(num(x))));
+  const txt = (x) => (x === undefined || x === null ? '' : String(x));
+  const idDe = (x) => (x && typeof x === 'object' ? txt(x.id) : txt(x));
+  const anosTxt = (n) => `${n} ${n === 1 ? 'ano' : 'anos'}`;
+  const fc = (x) => (typeof fmtCurto === 'function' ? fmtCurto(x) : String(Math.round(x)));
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+  // =====================================================================
+  //  E9 · cartas de origem (tela Nova vida)
+  // =====================================================================
+  let origemLocal = '';   // espelho da escolha, caso o back não exponha .escolhida
+  function origens() {
+    return lista(back('ORIGENS', 'lista')).filter((o) => o && typeof o === 'object' && o.id !== undefined && o.id !== null);
+  }
+  function origemEscolhida() {
+    const o = globalThis.ORIGENS;
+    const e = o ? tente(() => (typeof o.escolhida === 'function' ? o.escolhida() : o.escolhida), null) : null;
+    return e !== null && e !== '' ? idDe(e) : origemLocal;
+  }
+  function cartaOrigem(o, sel) {
+    const id = txt(o.id), tranc = !!o.bloqueada, esc_ = sel === id && !tranc;
+    const ef = lista(o.efeitos).map(txt).filter(Boolean).slice(0, 3);
+    return `<button class="og-carta${esc_ ? ' sel' : ''}${tranc ? ' trancada' : ''}" data-og="${esc(id)}" aria-pressed="${esc_}"
+        aria-label="${esc(txt(o.nome))}${tranc ? ', bloqueada' : esc_ ? ', escolhida' : ''}">
+      <span class="og-selo" aria-hidden="true">${tranc ? '🔒' : '✓'}</span>
+      <span class="og-ic" aria-hidden="true">${esc(txt(o.icone) || '🃏')}</span>
+      <b class="og-nome">${esc(txt(o.nome) || 'Origem')}</b>
+      ${o.desc ? `<span class="og-desc">${esc(txt(o.desc))}</span>` : ''}
+      ${tranc ? `<span class="og-como">🔒 ${esc(txt(o.comoDesbloquear) || 'Ainda bloqueada')}</span>`
+        : ef.length ? `<span class="og-ef">${ef.map((t) => `<i>${esc(t)}</i>`).join('')}</span>` : ''}
+    </button>`;
+  }
+  function rotuloEscolha(ls, sel) {
+    const o = ls.find((x) => txt(x.id) === sel && !x.bloqueada);
+    return o ? `Você vai nascer como <b>${esc(txt(o.icone))} ${esc(txt(o.nome))}</b>.` : 'Toque numa carta para escolher de onde você vem.';
+  }
+  function blocoOrigens() {
+    const ls = origens();
+    if (!ls.length) return '';
+    const sel = origemEscolhida();
+    const livres = ls.filter((o) => !o.bloqueada).length;
+    return `<section class="og-sec" aria-label="Cartas de origem">
+      <div class="og-cab"><h3>🃏 De onde você vem</h3><span class="mini">${livres}/${ls.length} liberadas</span></div>
+      <div class="og-trilho" role="group" aria-label="Escolha uma origem">${ls.map((o) => cartaOrigem(o, sel)).join('')}</div>
+      <p class="og-escolha mini" aria-live="polite">${rotuloEscolha(ls, sel)}</p>
+    </section>`;
+  }
+  function escolherOrigem(id, botao) {
+    const ls = origens();
+    const o = ls.find((x) => txt(x.id) === id);
+    if (!o) return;
+    if (o.bloqueada) { toast(`🔒 ${txt(o.comoDesbloquear) || 'Esta origem ainda está bloqueada.'}`); return; }
+    const ja = origemEscolhida() === id;
+    const novo = ja ? '' : id;           // tocar de novo na escolhida desmarca
+    tente(() => { if (globalThis.ORIGENS && typeof ORIGENS.escolher === 'function') ORIGENS.escolher(novo || null); }, null);
+    origemLocal = novo;
+    // atualiza no lugar: render() sortearia outro nome na tela Nova vida
+    const sec = botao.closest('.og-sec');
+    if (!sec) return;
+    const sel = origemEscolhida();
+    sec.querySelectorAll('.og-carta').forEach((b) => {
+      const on = b.dataset.og === sel && !b.classList.contains('trancada');
+      b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on));
+    });
+    const p = sec.querySelector('.og-escolha');
+    if (p) p.innerHTML = rotuloEscolha(ls, sel);
+  }
+  // garante a escolha no back logo antes de nascer (se ela se perdeu)
+  function confirmarOrigemAntesDeNascer() {
+    if (!origemLocal || !globalThis.ORIGENS) return;
+    const o = globalThis.ORIGENS;
+    const atual = tente(() => idDe(typeof o.escolhida === 'function' ? o.escolhida() : o.escolhida), '');
+    if (atual !== origemLocal) tente(() => o.escolher(origemLocal), null);
+  }
+
+  // =====================================================================
+  //  E8 · dinastia
+  // =====================================================================
+  function dinastia() {
+    const i = back('DINASTIA', 'info');
+    return i && typeof i === 'object' && (i.sobrenome || num(i.geracoes)) ? i : null;
+  }
+  const classeRep = (r) => (r >= 70 ? 'alta' : r >= 40 ? 'media' : 'baixa');
+  const quando = (x) => (typeof x === 'number' ? (x > 200 ? `desde ${x}` : `há ${plural(x, 'geração', 'gerações')}`) : x ? `desde ${txt(x)}` : '');
+  const inicial = (s) => (txt(s).trim()[0] || '?').toUpperCase();
+
+  function metasDinastia(ms) {
+    const xs = lista(ms).filter((m) => m && m.nome);
+    if (!xs.length) return '';
+    const feitas = xs.filter((m) => m.feito).length;
+    const ord = xs.slice().sort((a, b) => (b.feito ? 1 : 0) - (a.feito ? 1 : 0) || num(b.pct) - num(a.pct));
+    return `<details class="dn-metas"><summary><b>🎯 Metas da dinastia</b><span class="mini">${feitas}/${xs.length}</span></summary>
+      <ul>${ord.map((m) => {
+        const p = m.feito ? 100 : pct(m.pct);
+        return `<li class="dn-meta${m.feito ? ' feito' : ''}"><span class="dn-m-ic" aria-hidden="true">${m.feito ? '✓' : esc(txt(m.icone) || '🎯')}</span>
+          <div class="grow"><b>${esc(txt(m.nome))}</b>${m.desc ? `<span class="mini">${esc(txt(m.desc))}</span>` : ''}
+            ${m.feito ? '' : `<span class="dv-barra" aria-hidden="true"><i style="width:${p}%"></i></span>`}</div>
+          <em>${m.feito ? 'Feito' : `${p}%`}</em></li>`;
+      }).join('')}</ul></details>`;
+  }
+  function cardDinastia() {
+    const i = dinastia();
+    if (!i) return '';
+    const rep = pct(i.reputacao), ger = Math.max(1, Math.round(num(i.geracoes, 1)));
+    const temNota = typeof i.notaDinastia === 'number' && isFinite(i.notaDinastia);
+    const casa = i.casa && typeof i.casa === 'object' && i.casa.nome ? txt(i.casa.nome) : '';
+    const rixa = i.rixa && typeof i.rixa === 'object' && i.rixa.familia ? i.rixa : null;
+    return `<section class="dn-sec"><div class="card dn-card">
+      <div class="dn-topo"><span class="dn-brasao" aria-hidden="true"><span>${esc(inicial(i.sobrenome))}</span></span>
+        <div class="grow"><span class="mini">🏰 Dinastia</span><b>Família ${esc(txt(i.sobrenome))}</b></div>
+        ${temNota ? `<span class="dn-nota" aria-label="Nota da dinastia: ${Math.round(i.notaDinastia)}"><b>${Math.round(i.notaDinastia)}</b><small>nota</small></span>` : ''}</div>
+      <div class="dn-rep ${classeRep(rep)}" role="group" aria-label="Reputação do sobrenome: ${esc(txt(i.rotuloReputacao))} (${rep} de 100)">
+        <span class="dn-rep-t"><span class="mini">Reputação do sobrenome</span><b>${esc(txt(i.rotuloReputacao) || '—')}</b><em>${rep}</em></span>
+        <span class="dv-barra" aria-hidden="true"><i style="width:${rep}%"></i></span></div>
+      <div class="dn-chips"><span class="chip-t">🌳 ${ger}ª geração</span>
+        <span class="chip-t${casa ? '' : ' dn-sem'}">🏡 ${casa ? esc(casa) : 'Sem casa da família'}</span></div>
+      ${rixa ? `<p class="dn-rixa">⚔️ Rixa com a família <b>${esc(txt(rixa.familia))}</b>${rixa.desde ? ` · ${esc(quando(rixa.desde))}` : ''}</p>` : ''}
+      ${metasDinastia(i.metas)}
+    </div></section>`;
+  }
+
+  // ---------- carta para quem continua (tela de morte)
+  let cartaLocal = { chave: '', id: '' };
+  const chaveVida = () => (V ? `${V.nome}|${V.sobrenome}|${V.anoNasc}|${V.idade}` : '');
+  function cartaPendenteId() {
+    const p = back('DINASTIA', 'cartaPendente');
+    if (p && (typeof p === 'object' || typeof p === 'string' || typeof p === 'number')) return idDe(p);
+    return cartaLocal.chave === chaveVida() ? cartaLocal.id : '';
+  }
+  function blocoCarta() {
+    if (!V || !V.morto) return '';
+    const herdeiros = lista(V.pessoas).filter((p) => p.vivo && p.tipo === 'filho');
+    const ops = lista(back('DINASTIA', 'cartaOpcoes')).filter((o) => o && o.id !== undefined && o.id !== null).slice(0, 3);
+    if (!ops.length || !herdeiros.length) return '';
+    const sel = cartaPendenteId();
+    const escolhida = ops.find((o) => txt(o.id) === sel);
+    return `<section class="ct-sec" aria-label="Carta para o(a) herdeiro(a)">
+      <h3>✉️ Deixe uma carta para quem continua</h3>
+      <p class="mini ct-expl">Escolha uma lição. Ela chega junto com a herança e vira um pequeno empurrão para a próxima geração.</p>
+      <div class="ct-ops">${ops.map((o) => {
+        const on = txt(o.id) === sel;
+        return `<button class="ct-op${on ? ' sel' : ''}" data-ct="${esc(txt(o.id))}" aria-pressed="${on}">
+          <span class="ct-ic" aria-hidden="true">${esc(txt(o.icone) || '✉️')}</span>
+          <span class="ct-c"><b>${esc(txt(o.titulo) || 'Uma lição')}</b>${o.texto ? `<span>${esc(txt(o.texto))}</span>` : ''}</span>
+          <span class="ct-marca" aria-hidden="true">${on ? '✓' : ''}</span></button>`;
+      }).join('')}</div>
+      <p class="ct-ok${escolhida ? '' : ' hidden'}" role="status">${escolhida ? confirmTxt(escolhida) : ''}</p>
+    </section>`;
+  }
+  const confirmTxt = (o) => `✉️ Carta selada: <b>“${esc(txt(o.titulo))}”</b>. Ela será aberta no começo da próxima vida.`;
+  function escolherCarta(id, botao) {
+    const ops = lista(back('DINASTIA', 'cartaOpcoes'));
+    const o = ops.find((x) => x && txt(x.id) === id);
+    if (!o) return;
+    tente(() => { if (globalThis.DINASTIA && typeof DINASTIA.escolherCarta === 'function') DINASTIA.escolherCarta(o.id); }, null);
+    cartaLocal = { chave: chaveVida(), id };
+    if (typeof save === 'function') tente(() => save(), null);
+    const sec = botao.closest('.ct-sec');
+    if (!sec) return;
+    sec.querySelectorAll('.ct-op').forEach((b) => {
+      const on = b.dataset.ct === id;
+      b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on));
+      const mk = b.querySelector('.ct-marca'); if (mk) mk.textContent = on ? '✓' : '';
+    });
+    const ok = sec.querySelector('.ct-ok');
+    if (ok) { ok.innerHTML = confirmTxt(o); ok.classList.remove('hidden'); }
+    toast('✉️ Carta selada para quem continua.');
+  }
+  // nota da dinastia na morte (só com mais de 1 geração)
+  function notaDinastiaMorte() {
+    const i = dinastia();
+    if (!i || num(i.geracoes, 1) < 2) return '';
+    const temNota = typeof i.notaDinastia === 'number' && isFinite(i.notaDinastia);
+    return `<div class="card dn-morte"><span class="dn-brasao mini-b" aria-hidden="true"><span>${esc(inicial(i.sobrenome))}</span></span>
+      <div class="grow"><span class="mini">🏰 Dinastia ${esc(txt(i.sobrenome))} · ${plural(Math.round(num(i.geracoes)), 'geração', 'gerações')}</span>
+        <b>${esc(txt(i.rotuloReputacao) || 'Uma família com história')}</b></div>
+      ${temNota ? `<span class="dn-nota" aria-label="Nota da dinastia: ${Math.round(i.notaDinastia)}"><b>${Math.round(i.notaDinastia)}</b><small>nota</small></span>` : ''}</div>`;
+  }
+  function blocoMorte() { return notaDinastiaMorte() + blocoCarta(); }
+
+  // =====================================================================
+  //  💡3 promessas · 💡5 volta por cima · 💡2 era do mundo (aba Vida)
+  // =====================================================================
+  const idadeOuAno = (x, pre) => (typeof x === 'number' && isFinite(x) ? (x > 200 ? `${pre} ${x}` : `${pre} os ${x}`) : txt(x));
+  function prazoPromessa(p) {
+    if (typeof p === 'number' && isFinite(p)) {
+      if (p > 200) return `até ${p}`;
+      const falta = V ? p - V.idade : 0;
+      return `até os ${p}${falta > 1 ? ` · faltam ${falta} anos` : falta === 1 ? ' · último ano' : ''}`;
+    }
+    return txt(p);
+  }
+  const nomeDe = (q) => (q && typeof q === 'object' ? txt(q.nome || q.rotulo) : txt(q));
+  function itemPromessa(p) {
+    const est = p.estado === 'cumprida' ? 'cumprida' : p.estado === 'quebrada' ? 'quebrada' : 'ativa';
+    const a = nomeDe(p.aQuem);
+    const det = [a ? `a ${a}` : '', p.desde !== undefined && p.desde !== null ? idadeOuAno(p.desde, 'desde') : '', est === 'ativa' && p.prazo !== undefined && p.prazo !== null ? prazoPromessa(p.prazo) : ''].filter(Boolean).join(' · ');
+    const ic = est === 'cumprida' ? '✓' : est === 'quebrada' ? '✗' : txt(p.icone) || '🤞';
+    return `<li class="pm-item ${est}"><span class="pm-ic" aria-hidden="true">${esc(ic)}</span>
+      <div class="grow"><span class="pm-t">“${esc(txt(p.texto))}”</span>${det ? `<span class="mini">${esc(det)}</span>` : ''}</div>
+      ${est !== 'ativa' ? `<span class="pm-est">${est === 'cumprida' ? 'Cumprida' : 'Quebrada'}</span>` : ''}</li>`;
+  }
+  function blocoPromessas() {
+    const ps = lista(back('PROMESSAS', 'lista')).filter((p) => p && typeof p === 'object' && p.texto);
+    if (!ps.length) return '';
+    const ativas = ps.filter((p) => p.estado !== 'cumprida' && p.estado !== 'quebrada');
+    const cump = ps.filter((p) => p.estado === 'cumprida'), queb = ps.filter((p) => p.estado === 'quebrada');
+    const velhas = cump.concat(queb);
+    const resumo = [cump.length ? `✓ ${cump.length} ${cump.length === 1 ? 'cumprida' : 'cumpridas'}` : '', queb.length ? `✗ ${queb.length} ${queb.length === 1 ? 'quebrada' : 'quebradas'}` : ''].filter(Boolean).join(' · ');
+    return `<div class="pm-bloco" role="group" aria-label="Promessas">
+      <div class="pm-cab"><b>🤞 Promessas</b><span class="mini">${ativas.length ? `${ativas.length} de pé` : 'nenhuma de pé'}</span></div>
+      ${ativas.length ? `<ul class="pm-lista">${ativas.map(itemPromessa).join('')}</ul>` : ''}
+      ${velhas.length ? `<details class="pm-velhas"><summary>${resumo}</summary><ul class="pm-lista">${velhas.map(itemPromessa).join('')}</ul></details>` : ''}
+    </div>`;
+  }
+  function blocoRedencao() {
+    const e = back('REDENCAO', 'estado');
+    if (!e || typeof e !== 'object' || !e.ativa) return '';
+    const ms = lista(e.marcos).filter((m) => m && m.nome);
+    let p = e.pct;
+    if (typeof p !== 'number' || !isFinite(p)) p = ms.length ? (ms.filter((m) => m.feito).length / ms.length) * 100 : 0;
+    p = pct(p);
+    return `<div class="rd-card" role="group" aria-label="Volta por cima: ${p}%">
+      <div class="rd-cab"><span class="rd-ic" aria-hidden="true">🌱</span><span class="grow"><b>Volta por cima</b><span class="mini">O fundo do poço também tem saída.</span></span><b class="rd-pct">${p}%</b></div>
+      <span class="dv-barra rd-barra" aria-hidden="true"><i style="width:${p}%"></i></span>
+      ${ms.length ? `<ul class="rd-marcos">${ms.map((m) => `<li class="${m.feito ? 'feito' : ''}"><i aria-hidden="true">${m.feito ? '✓' : ''}</i>${esc(txt(m.nome))}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  }
+  function era() {
+    const e = back('MUNDO', 'eraAtual');
+    return e && typeof e === 'object' && e.nome ? e : null;
+  }
+  const manchetes = () => lista(back('MUNDO', 'manchetes')).filter((m) => m && m.texto);
+  function faixaEra() {
+    const e = era();
+    if (!e) return '';
+    const n = manchetes().length;
+    return `<button class="mu-faixa" data-mu aria-label="Era atual: ${esc(txt(e.nome))}. Toque para ver as manchetes.">
+      <span class="mu-ic" aria-hidden="true">${esc(txt(e.icone) || '🌎')}</span><span class="mu-nome"><span class="mini">Era</span> ${esc(txt(e.nome))}</span>
+      ${n ? `<span class="mu-n" aria-hidden="true">📰 ${n}</span>` : ''}<span class="chev" aria-hidden="true">›</span></button>`;
+  }
+  function abrirMundo() {
+    if (modalAberto) return;
+    const e = era();
+    if (!e) return;
+    const ms = manchetes().slice().sort((a, b) => num(b.ano) - num(a.ano));
+    modal({
+      titulo: `${txt(e.icone) || '🌎'} ${txt(e.nome)}`,
+      classe: 'mundo',
+      html: `<div class="mu-folha">
+        ${e.desde ? `<p class="mini mu-desde">${esc(idadeOuAno(e.desde, 'Desde'))}</p>` : ''}
+        ${e.desc ? `<p class="mu-desc">${esc(txt(e.desc))}</p>` : ''}
+        <h3>📰 Manchetes da sua vida</h3>
+        ${ms.length ? `<ol class="mu-jornal">${ms.map((m) => `<li><span class="mu-ano">${esc(txt(m.ano))}</span><span class="mu-m-ic" aria-hidden="true">${esc(txt(m.icone) || '📰')}</span><p>${esc(txt(m.texto))}</p></li>`).join('')}</ol>`
+          : '<p class="muted">Nenhuma manchete marcante ainda. O mundo anda calmo.</p>'}
+      </div>`,
+      opcoes: [{ t: 'Fechar', f: () => '' }],
+    });
+  }
+  function blocoVida() {
+    if (!V || V.morto) return '';
+    return blocoPromessas() + blocoRedencao() + faixaEra();
+  }
+  // linhas do diário que começam com 📰 ganham cara de manchete
+  function marcarManchetes() {
+    document.querySelectorAll('#log .ano p:not(.manchete)').forEach((p) => {
+      if (/^\s*📰/.test(p.textContent)) p.classList.add('manchete');
+    });
+  }
+
+  // =====================================================================
+  //  💡6 cenas e carta (modais com classe 'cena' / 'carta')
+  // =====================================================================
+  const CENAS = {
+    casamento: { nome: 'Casamento', icone: '💍', orn: ['💐', '🕊️', '💐'] },
+    formatura: { nome: 'Formatura', icone: '🎓', orn: ['📜', '✨', '🎉'] },
+    posse: { nome: 'Posse', icone: '🏛️', orn: ['🎖️', '📜', '🎖️'] },
+    filho: { nome: 'Nasceu!', icone: '👶', orn: ['🍼', '⭐', '🧸'] },
+    nascimento: { nome: 'Nasceu!', icone: '👶', orn: ['🍼', '⭐', '🧸'] },
+    eleicao: { nome: 'Eleição', icone: '🗳️', orn: ['📣', '🎉', '📣'] },
+    aposentadoria: { nome: 'Aposentadoria', icone: '🌅', orn: ['🪴', '☕', '🎣'] },
+    premio: { nome: 'Prêmio', icone: '🏆', orn: ['✨', '🎤', '✨'] },
+    show: { nome: 'Show', icone: '🎤', orn: ['🎶', '✨', '🎶'] },
+  };
+  function decorarCena(sh, m) {
+    if (sh.dataset.cnOk) return;
+    sh.dataset.cnOk = '1';
+    const c = m && m.cena && typeof m.cena === 'object' ? m.cena : {};
+    const tipo = txt(c.tipo).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]/g, '') || 'outro';
+    const base = CENAS[tipo] || { nome: 'Grande momento', icone: '✨', orn: ['🎉', '✨', '🎉'] };
+    sh.dataset.cena = tipo;
+    const ic = txt(c.icone) || (sh.querySelector('.ev-emoji') || {}).textContent || base.icone;
+    const h = sh.querySelector('h2');
+    const palco = `<div class="cn-selo">🎬 ${esc(base.nome)}</div>
+      <div class="cn-palco" aria-hidden="true"><div class="cn-moldura">
+        ${base.orn.map((o, i) => `<span class="cn-orn o${i}">${esc(o)}</span>`).join('')}
+        <span class="cn-ic">${esc(ic)}</span></div></div>
+      ${c.legenda ? `<p class="cn-legenda">${esc(txt(c.legenda))}</p>` : ''}`;
+    if (h) h.insertAdjacentHTML('beforebegin', palco); else sh.insertAdjacentHTML('afterbegin', palco);
+  }
+  function decorarCarta(sh) {
+    if (sh.dataset.ctOk) return;
+    sh.dataset.ctOk = '1';
+    sh.insertAdjacentHTML('afterbegin', '<div class="ct-lacre" aria-hidden="true"><span>✉️</span></div>');
+  }
+  function decorar(sh, m) {
+    if (!sh) return;
+    tente(() => {
+      if (sh.classList.contains('cena')) decorarCena(sh, m);
+      if (sh.classList.contains('carta')) decorarCarta(sh);
+    }, null);
+  }
+
+  // =====================================================================
+  //  💡8 · Mural de Lendas (telas.lendas)
+  // =====================================================================
+  // chave do recorde → ícone, nome e formato (a ordem importa: "pobre" antes de "fortuna")
+  const RECORDES = [
+    [/pobre/i, '🪜', 'Mais pobre a chegar ao topo', 'din'],
+    [/queda|perd|falen/i, '📉', 'Maior queda', 'din'],
+    [/curt/i, '🕯️', 'Vida mais curta', 'anos'],
+    [/long|velh|idade|anos/i, '🕰️', 'Vida mais longa', 'anos'],
+    [/fortun|rico|patrim|dinheiro|riqueza/i, '💰', 'Maior fortuna', 'din'],
+    [/nota|melhor/i, '⭐', 'Maior nota', 'nota'],
+    [/filh/i, '👨‍👩‍👧', 'Mais filhos', 'n'],
+    [/fama|famos/i, '🌟', 'Mais fama', 'n'],
+    [/gera|dinast/i, '🌳', 'Mais gerações', 'n'],
+    [/premi|trof/i, '🏆', 'Mais prêmios', 'n'],
+    [/casa(m|ou)/i, '💍', 'Mais casamentos', 'n'],
+    [/jovem|cedo/i, '⚡', 'Mais jovem no topo', 'anos'],
+  ];
+  function humano(k) {
+    return txt(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  }
+  function valorRecorde(v, formato) {
+    if (typeof v !== 'number' || !isFinite(v)) return txt(v);
+    if (formato === 'din') return fc(v);
+    if (formato === 'anos') return anosTxt(Math.round(v));
+    if (formato === 'nota') return `${Math.round(v)}/100`;
+    return String(Math.round(v));
+  }
+  // o back (dinastia.js) já manda o valor formatado em r.texto; o formato por chave é só reserva
+  function recordes() {
+    const L = S && S.lendas && typeof S.lendas === 'object' ? S.lendas : {};
+    const rs = L.recordes && typeof L.recordes === 'object' ? L.recordes : {};
+    const out = Object.entries(rs).filter(([, r]) => r && typeof r === 'object' && r.valor !== undefined && r.valor !== null).map(([k, r]) => {
+      const m = RECORDES.find(([re]) => re.test(k));
+      return { chave: k, icone: txt(r.icone) || (m ? m[1] : '🏅'), rotulo: txt(r.rotulo) || (m ? m[2] : humano(k)), valor: txt(r.texto) || valorRecorde(r.valor, m ? m[3] : 'n'), nome: txt(r.nome), ano: r.ano, titulo: txt(r.titulo) };
+    });
+    if (out.length) return out;
+    // sem S.lendas: monta o básico com o cemitério
+    const cem = lista(S && S.cemiterio).filter((c) => c && typeof c === 'object');
+    if (!cem.length) return [];
+    const max = (f) => cem.reduce((m, c) => (typeof f(c) === 'number' && (!m || f(c) > f(m)) ? c : m), null);
+    const r = [];
+    const lg = max((c) => c.idade), rc = max((c) => c.patrimonio), nt = max((c) => c.nota);
+    if (lg) r.push({ chave: 'vidaMaisLonga', icone: '🕰️', rotulo: 'Vida mais longa', valor: anosTxt(lg.idade), nome: txt(lg.nome), ano: lg.morte, titulo: txt(lg.titulo || lg.cargo) });
+    if (rc && rc.patrimonio > 0) r.push({ chave: 'maiorFortuna', icone: '💰', rotulo: 'Maior fortuna', valor: fc(rc.patrimonio), nome: txt(rc.nome), ano: rc.morte, titulo: txt(rc.titulo || rc.cargo) });
+    if (nt) r.push({ chave: 'maiorNota', icone: '⭐', rotulo: 'Maior nota', valor: `${Math.round(nt.nota)}/100`, nome: txt(nt.nome), ano: nt.morte, titulo: txt(nt.titulo) });
+    return r;
+  }
+  function vidasS() {
+    const L = S && S.lendas && typeof S.lendas === 'object' ? S.lendas : {};
+    const vs = lista(L.vidasS).filter((v) => v && v.nome);
+    if (vs.length) return vs;
+    return lista(S && S.cemiterio).filter((c) => c && (c.letra === 'S' || num(c.nota, -1) >= 90))
+      .map((c) => ({ nome: c.nome, titulo: c.titulo || c.cargo, nota: c.nota, ano: c.morte, icone: '' }));
+  }
+  function dinastias() {
+    const L = S && S.lendas && typeof S.lendas === 'object' ? S.lendas : {};
+    const doBack = lista(L.dinastias).filter((d) => d && d.sobrenome);
+    let ds;
+    if (doBack.length) ds = doBack.map((d) => ({ id: txt(d.id), sobrenome: txt(d.sobrenome), geracoes: Math.round(num(d.geracoes, 1)), nota: d.nota, rotulo: txt(d.rotulo || d.rotuloReputacao) }));
+    else {
+      const lin = S && S.linhagem && typeof S.linhagem === 'object' ? S.linhagem : {};
+      const fams = (S && S.familias) || {};
+      const cem = lista(S && S.cemiterio);
+      ds = Object.keys(lin).map((fid) => {
+        const gens = lista(lin[fid]);
+        if (!gens.length) return null;
+        let soma = 0, tem = false;
+        for (const g of gens) {
+          const c = cem.find((x) => x && x.nome === g.nome && x.nasc === g.nasc && typeof x.nota === 'number');
+          if (c) { soma += c.nota; tem = true; }
+        }
+        const sob = txt(fams[fid] && fams[fid].sobrenome) || txt(gens[0].nome).split(' ').slice(-1)[0];
+        return { id: fid, sobrenome: sob, geracoes: Math.max(...gens.map((g) => num(g.geracao, 1))), nota: tem ? Math.round(soma) : null, rotulo: '' };
+      }).filter(Boolean);
+    }
+    // a família da vida atual: os dados vivos do DINASTIA valem mais
+    const i = dinastia();
+    if (i && V) {
+      const fid = V.fam && V.fam.id;
+      let d = ds.find((x) => (fid && x.id === fid) || x.sobrenome === txt(i.sobrenome));
+      if (!d) { d = { id: fid || '', sobrenome: txt(i.sobrenome), geracoes: 1, nota: null, rotulo: '' }; ds.push(d); }
+      d.geracoes = Math.max(d.geracoes, Math.round(num(i.geracoes, 1)));
+      if (typeof i.notaDinastia === 'number') d.nota = Math.round(i.notaDinastia);
+      d.rotulo = txt(i.rotuloReputacao) || d.rotulo;
+      d.atual = !V.morto;
+    }
+    return ds.sort((a, b) => b.geracoes - a.geracoes || num(b.nota, -1) - num(a.nota, -1));
+  }
+  function telaLendas() {
+    const rs = recordes(), vs = vidasS(), ds = dinastias();
+    const nVidas = lista(S && S.cemiterio).length;
+    const placas = rs.map((r) => `<div class="ld-placa"><span class="ld-p-ic" aria-hidden="true">${esc(r.icone)}</span>
+      <span class="ld-p-rot">${esc(r.rotulo)}</span><b class="ld-p-val">${esc(r.valor)}</b>
+      <span class="ld-p-quem">${esc(r.nome || '—')}</span>
+      ${r.titulo || r.ano ? `<span class="mini ld-p-sub">${esc([r.titulo ? `“${r.titulo}”` : '', txt(r.ano)].filter(Boolean).join(' · '))}</span>` : ''}</div>`).join('');
+    const estatuas = vs.map((v) => `<div class="ld-estatua"><div class="ld-busto" aria-hidden="true"><span>${esc(txt(v.icone) || '🗿')}</span></div>
+      <div class="ld-pedestal"><span class="ld-S" aria-hidden="true">S</span><b>${esc(txt(v.nome))}</b>
+        ${v.titulo ? `<i>${esc(txt(v.titulo))}</i>` : ''}<span class="mini">${[typeof v.nota === 'number' ? `${Math.round(v.nota)}/100` : '', txt(v.ano)].filter(Boolean).join(' · ')}</span></div></div>`).join('');
+    const fams = ds.map((d) => `<div class="item ld-din${d.atual ? ' atual' : ''}"><span class="dn-brasao mini-b" aria-hidden="true"><span>${esc(inicial(d.sobrenome))}</span></span>
+      <div class="grow"><b>Família ${esc(d.sobrenome)}${d.atual ? ' <span class="tag ok">viva</span>' : ''}</b>
+        <span class="mini">${plural(d.geracoes, 'geração', 'gerações')}${d.rotulo ? ` · ${esc(d.rotulo)}` : ''}</span>
+        <span class="ld-gens" aria-hidden="true">${'<i></i>'.repeat(Math.min(12, Math.max(1, d.geracoes)))}</span></div>
+      ${typeof d.nota === 'number' ? `<span class="dn-nota"><b>${d.nota}</b><small>nota</small></span>` : ''}</div>`).join('');
+    return `<section class="ld-tela">
+      <div class="ld-hero"><button class="btn small ld-voltar" data-ld-voltar aria-label="Voltar">‹ Voltar</button>
+        <div class="ld-frontao" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <h1>🏛️ Mural de Lendas</h1>
+        <p class="muted">Tudo o que já se viveu neste aparelho fica gravado aqui.</p>
+        <div class="ld-nums"><span><b>${nVidas}</b>${nVidas === 1 ? 'vida' : 'vidas'}</span><span><b>${vs.length}</b>${vs.length === 1 ? 'vida S' : 'vidas S'}</span><span><b>${ds.length}</b>${ds.length === 1 ? 'dinastia' : 'dinastias'}</span></div></div>
+      <h3>🏅 Recordes</h3>
+      ${placas ? `<div class="ld-placas">${placas}</div>` : '<div class="card ld-vazio">Nenhum recorde ainda. Viva uma vida inteira e ela entra para a história.</div>'}
+      <h3>🗿 Galeria das vidas S</h3>
+      ${estatuas ? `<div class="ld-galeria">${estatuas}</div>` : '<div class="card ld-vazio">Nenhuma vida S ainda. O primeiro pedestal espera por você.</div>'}
+      <h3>🏰 Dinastias</h3>
+      ${fams ? `<div class="list ld-dinastias">${fams}</div>` : '<div class="card ld-vazio">Nenhuma família passou de geração ainda. Tenha filhos e continue a história.</div>'}
+      <button class="btn" data-ld-voltar>‹ Voltar</button>
+    </section>`;
+  }
+  let voltaTab = null;
+  function abrirLendas() {
+    if (modalAberto) return;
+    voltaTab = !V || tab === 'nova' ? 'nova' : tab === 'lendas' ? voltaTab : tab;
+    tab = 'lendas';
+    // render() de app.js força a tela Nova vida sem vida e a de morte com vida acabada:
+    // por isso a tela é desenhada direto, como o "Ver o diário" da morte
+    const top = document.querySelector('.topbar'), nav = document.querySelector('.tabbar');
+    if (top) top.classList.add('hidden');
+    if (nav) nav.classList.add('hidden');
+    const v = document.getElementById('view');
+    if (!v) return;
+    v.innerHTML = telaLendas();
+    v.scrollTop = 0;
+    const b = v.querySelector('[data-ld-voltar]'); if (b) tente(() => b.focus({ preventScroll: true }), null);
+  }
+  function voltarLendas() {
+    tab = voltaTab || (!V ? 'nova' : V.morto ? 'morte' : 'vida');
+    voltaTab = null;
+    render();
+  }
+  const temLendas = () => !!(lista(S && S.cemiterio).length || (S && S.lendas && (Object.keys(S.lendas.recordes || {}).length || lista(S.lendas.vidasS).length)));
+  const botaoLendas = (cls = '') => (temLendas() ? `<button class="btn ld-abrir ${cls}" data-ld-abrir>🏛️ Mural de Lendas</button>` : '');
+
+  // =====================================================================
+  //  registro
+  // =====================================================================
+  function aoClicar(e) {
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    let b;
+    if ((b = t.closest('[data-og]'))) return escolherOrigem(b.dataset.og, b);
+    if ((b = t.closest('[data-ct]'))) return escolherCarta(b.dataset.ct, b);
+    if (t.closest('[data-mu]')) return abrirMundo();
+    if (t.closest('[data-ld-abrir]')) return abrirLendas();
+    if (t.closest('[data-ld-voltar]')) return voltarLendas();
+  }
+  function aoMudarView() {
+    marcarManchetes();
+    // carrossel de origens: deixa a escolhida à vista
+    const tr = document.querySelector('.og-trilho:not([data-ok])');
+    if (tr) {
+      tr.dataset.ok = '1';
+      const s = tr.querySelector('.og-carta.sel');
+      if (s) tr.scrollLeft = Math.max(0, s.offsetLeft - tr.offsetLeft - 16);
+    }
+  }
+
+  MODULOS.push({
+    id: 'lendas-ui',
+    telas: { lendas: telaLendas },
+    secao(aba) {
+      if (aba === 'pessoas' && V) return cardDinastia();
+      if (aba === 'ajustes') return temLendas() ? `<section class="ld-ajustes"><h3>🏛️ Lendas</h3>${botaoLendas()}</section>` : '';
+      return '';
+    },
+    ligar() {
+      if (tab === 'vida') marcarManchetes();
+    },
+    init() {
+      const view = document.getElementById('view');
+      if (!view) return;
+      view.addEventListener('click', aoClicar);
+      // antes do onclick de #nascer / #aleatoria (fase de captura)
+      view.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#nascer, #aleatoria')) confirmarOrigemAntesDeNascer();
+      }, true);
+      if ('MutationObserver' in window) new MutationObserver(aoMudarView).observe(view, { childList: true });
+    },
+  });
+
+  // usado por destino-ui.js (composição das telas) e pelos testes
+  globalThis.__lendasUI = {
+    blocoOrigens, blocoMorte, blocoCarta, blocoVida, blocoPromessas, blocoRedencao, faixaEra, cardDinastia,
+    botaoLendas, telaLendas, abrirLendas, voltarLendas, abrirMundo, decorar, recordes, vidasS, dinastias, marcarManchetes,
+  };
+})();

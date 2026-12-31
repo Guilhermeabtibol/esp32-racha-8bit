@@ -7,6 +7,9 @@
 //  Fase 2: E5 encruzilhada (.sheet.encruzilhada + m.lados), E6 década em
 //  revista (.sheet.decada + m.revista) e meta da década, 🌅 Vida do Dia
 //  (globalThis.VIDADODIA) na tela Nova vida, na aba Vida e na morte.
+//  Fase 3: compõe os blocos de modulos/lendas-ui.js (globalThis.__lendasUI)
+//  em topoNova (origens, botão do Mural), topoVida (promessas, volta por
+//  cima, era) e na morte (dinastia, carta); repassa .sheet.cena/.carta.
 //  Ganchos usados: topoVida, topoNova, telas.morte, secao('pessoas'),
 //  ligar, init (embrulha proximoModal para ler m.lados / m.revista).
 // =====================================================================
@@ -21,6 +24,8 @@
   const D = () => globalThis.DESTINO || STUB_DESTINO;
   const A = () => globalThis.ARCOS || STUB_ARCOS;
   const VD = () => globalThis.VIDADODIA || STUB_VD;
+  // fase 3: blocos de modulos/lendas-ui.js (origens, dinastia, promessas, mundo, cenas, lendas)
+  const LU = (nome, ...args) => tente(() => (globalThis.__lendasUI && typeof __lendasUI[nome] === 'function' ? __lendasUI[nome](...args) : ''), '');
   function tente(fn, padrao) {
     try { const r = fn(); return r === undefined || r === null ? padrao : r; } catch (e) { console.warn('[destino-ui]', e); return padrao; }
   }
@@ -48,7 +53,7 @@
     const selo = seloDiaria();
     if (!s) {
       const txt = V.idade < 12 ? 'Ainda é cedo para sonhar. A vida vai te mostrar o caminho.' : 'Você ainda não sabe o que quer da vida…';
-      return `${selo}<div class="dv-sonho vazio" role="note"><span class="dv-ic" aria-hidden="true">🌫️</span><span class="dv-txt">${txt}</span></div>${linhaMeta}`;
+      return `${selo}<div class="dv-sonho vazio" role="note"><span class="dv-ic" aria-hidden="true">🌫️</span><span class="dv-txt">${txt}</span></div>${linhaMeta}${LU('blocoVida')}`;
     }
     const prox = s.marcos.find((m) => !m.feito);
     const feito = !prox && s.marcos.length;
@@ -62,7 +67,7 @@
         <span class="dv-prox">${feito ? '🏆 Sonho realizado!' : `<em>Próximo:</em> ${esc(acao)}${esc(onde)}`}</span>
       </span>
       <span class="chev" aria-hidden="true">›</span>
-    </button>${linhaMeta}`;
+    </button>${linhaMeta}${LU('blocoVida')}`;
   }
 
   // ---------- E6 · meta da década (linha com barra, logo abaixo do sonho)
@@ -192,10 +197,12 @@
   // 4 eixos: usa r.eixos do back quando houver ({sonho, pessoas, marca, paz} ou lista);
   // senão estima com o que o motor tem, para a tela não ficar vazia
   const EIXOS = [
-    { id: 'sonho', nome: 'Sonho', icone: '✨', peso: '40%' },
+    // mesmos pesos de calcNota() em destino.js
+    { id: 'sonho', nome: 'Sonho', icone: '✨', peso: '25%' },
     { id: 'pessoas', nome: 'Pessoas', icone: '🫂', peso: '20%' },
-    { id: 'marca', nome: 'Marca no mundo', icone: '🌎', peso: '20%' },
+    { id: 'marca', nome: 'Marca no mundo', icone: '🌎', peso: '15%' },
     { id: 'paz', nome: 'Paz', icone: '🕊️', peso: '20%' },
+    { id: 'trajetoria', nome: 'Trajetória', icone: '🧭', peso: '20%' },
   ];
   function eixos(r) {
     const e = r.eixos;
@@ -262,10 +269,12 @@
 
       <div class="dv-fim dv-in" ${prox(0.3)}>
         ${temNota ? '<button class="btn dv-share" data-dv="compartilhar">📤 Compartilhar esta vida</button>' : ''}
+        ${LU('blocoMorte')}
         ${filhos.length ? `<h3>Continuar a família</h3><div class="list">${filhos.map((f) => `<button class="item pessoa" data-herdeiro="${f.id}">
           <div class="av">${avatarPessoa(f)}</div><div class="grow"><b>${esc(f.nome)}</b><div class="mini">${rotulo(f)} · ${anosTxt(f.idade)}</div></div><span>›</span></button>`).join('')}</div>` : ''}
         <button class="btn primary big" data-a="novaVida">🌱 Começar uma nova vida</button>
         <button class="btn" data-a="verDiario">📖 Ver o diário desta vida</button>
+        ${LU('botaoLendas')}
       </div>
     </section>`;
   }
@@ -399,7 +408,8 @@
   function topoNova() {
     const cem = lista(S && S.cemiterio).filter((c) => c && typeof c === 'object');
     const dia = cartaoDiaria();
-    if (!cem.length) return dia ? `<div class="dv-nova">${dia}</div>` : '';
+    const og = LU('blocoOrigens');   // cartas de origem logo acima do formulário de nascer
+    if (!cem.length) return dia || og ? `<div class="dv-nova">${dia}${og}</div>` : '';
     const comNota = cem.filter((c) => typeof c.nota === 'number');
     const melhor = comNota.reduce((m, c) => (!m || c.nota > m.nota ? c : m), null);
     const ult = cem.slice(0, 5);
@@ -417,6 +427,7 @@
           <div class="grow"><b>${esc(c.nome || '')}</b><span class="mini">${esc(c.titulo || c.cargo || '—')}</span></div>
           <span class="mini dv-anos">${c.nasc || ''}–${c.morte || ''}<br>${typeof c.idade === 'number' ? anosTxt(c.idade) : ''}</span></div>`;
       }).join('')}</div></details>
+      ${LU('botaoLendas', 'ld-nova')}${og}
     </div>`;
   }
 
@@ -473,6 +484,7 @@
     // sem o embrulho de proximoModal, ao menos o selo e o aviso aparecem
     if (sh.classList.contains('encruzilhada')) tente(() => decorarEncruzilhada(sh, null), null);
     if (sh.classList.contains('decada')) tente(() => decorarDecada(sh, null), null);
+    if (sh.classList.contains('cena') || sh.classList.contains('carta')) LU('decorar', sh, null);
     if (sh.classList.contains('momento')) {
       if (!sh.querySelector('.dv-confete')) sh.insertAdjacentHTML('afterbegin', '<div class="dv-confete" aria-hidden="true"><i></i><i></i><i></i></div>');
       if (!reduzMov() && navigator.vibrate) { try { navigator.vibrate([40, 60, 120]); } catch (_) { /* sem vibração */ } }
@@ -588,6 +600,7 @@
       if (sh.classList.contains('encruzilhada')) decorarEncruzilhada(sh, m);
       if (sh.classList.contains('decada')) decorarDecada(sh, m);
     }, null);
+    if (sh.classList.contains('cena') || sh.classList.contains('carta')) LU('decorar', sh, m);
   }
   function embrulharModal() {
     const orig = globalThis.proximoModal;

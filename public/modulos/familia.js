@@ -57,7 +57,7 @@
       if (!silencioso) add(`🏛️ ${p.nome} passou no concurso e virou ${x.prof.cargo}!`, 'good');
       return;
     }
-    let ops = EMPREGOS.filter((e) => e.id !== 'aprendiz' && !e.cnh && p.idade >= e.idade[0] && p.idade <= e.idade[1] && x.form >= e.form && (!e.curso || e.curso === x.curso));
+    let ops = EMPREGOS.filter((e) => e.id !== 'aprendiz' && !e.cnh && p.idade >= e.idade[0] && p.idade <= e.idade[1] && x.form >= e.form && (!e.curso || e.curso === x.curso) && (!globalThis.MUNDO || !MUNDO.vagaExiste || MUNDO.vagaExiste(e)));
     const daArea = ops.filter((e) => x.curso && e.curso === x.curso);
     if (daArea.length) ops = daArea;
     if (!ops.length) return;
@@ -224,7 +224,9 @@
     lista.push({ geracao: V.geracao || 1, nome: nomeCompleto(V), sexo: V.sexo, nasc: V.anoNasc, morte: anoAtual(), idade: V.idade,
       causa: V.causa, cargo: V.trab ? V.trab.cargo : V.aposentado ? 'Aposentado(a)' : (S.cemiterio[0] && S.cemiterio[0].cargo) || '—',
       patrimonio: patrimonio(), cidade: V.cidade, conjuge: conj.join(', '),
-      filhos: V.pessoas.filter((p) => p.tipo === 'filho').map((p) => ({ nome: p.nome, vivo: p.vivo, idade: p.idade })), herdeiro: null });
+      filhos: V.pessoas.filter((p) => p.tipo === 'filho').map((p) => ({ nome: p.nome, vivo: p.vivo, idade: p.idade })), herdeiro: null,
+      // fase 3: nota da vida (para a nota da dinastia e o Mural de Lendas)
+      ...(S.cemiterio[0] && typeof S.cemiterio[0].nota === 'number' ? { nota: S.cemiterio[0].nota, letra: S.cemiterio[0].letra, titulo: S.cemiterio[0].titulo } : {}) });
     S.familias = S.familias || {};
     S.familias[V.fam.id] = Object.assign(S.familias[V.fam.id] || { sobrenome: V.sobrenome, inicio: V.fam.inicio }, { fim: anoAtual() });
   }

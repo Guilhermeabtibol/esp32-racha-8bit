@@ -385,7 +385,69 @@
     luto: (a, p) => (a.dados.tipo === 'divida' ? `${p.nome} faleceu antes de vocês resolverem tudo. A dívida virou só uma lembrança amarga e um envelope na gaveta.` : `${p.nome} faleceu. O segredo da família agora mora só com você.`),
   };
 
-  const DEFS = [rival, amor, socio, segredo];
+  // =====================================================================
+  //  5 · A RIXA DE FAMÍLIA (fase 3 · E8 Dinastia)
+  //  Só existe quando dinastia.js semeia V.arcos.rixa = { familia, nome, sexo, de, deSexo, desde, geracoes }:
+  //  o filho ou a filha do(a) antigo(a) rival da geração anterior cruza o caminho do herdeiro.
+  // =====================================================================
+  const rx = () => (V.arcos && V.arcos.rixa) || null;
+  const rixa = {
+    id: 'rixa', icone: '⚔️', total: 3, p: 0.3,
+    nome: (p) => `A rixa com os ${(p && p.sobrenome) || (rx() && rx().familia) || 'vizinhos'}`,
+    pode: () => !!rx() && V.idade >= 8 && V.idade <= 60,
+    iniciar(a) {
+      const r = rx();
+      const p = marcar(novaPessoa('amigo', { idadeBase: V.idade, sobrenome: r.familia, rel: R(10, 25) }), 'rixa', ['Herdeiro rival', 'Herdeira rival']);
+      a.pessoaId = p.id; a.dados = { r: 0 };
+      const quem = V.pessoas.find((x) => (x.tipo === 'pai' || x.tipo === 'mae') && x.nome === r.de);
+      const velho = quem ? `${quem.tipo === 'mae' ? 'sua mãe' : 'seu pai'}, ${r.de},` : r.de;
+      const onde = V.idade < 18 ? pick(['no primeiro dia de aula', 'na fila da cantina', 'no campeonato de futsal do bairro']) : pick(['na reunião de condomínio', 'no primeiro dia no emprego novo', 'na festa de um amigo em comum']);
+      const sangue = r.geracoes > 1 ? ` A rixa já vem de ${r.geracoes} gerações.` : '';
+      return { texto: `${onde.charAt(0).toUpperCase() + onde.slice(1)}, alguém ouviu seu sobrenome e travou: ${p.nome} ${r.familia}. "Ah, você é ${gv('filho', 'filha')} ${r.deSexo === 'F' ? 'DAQUELA' : 'DAQUELE'}... ${r.sexo === 'F' ? 'Minha mãe' : 'Meu pai'}, ${r.nome}, fala de ${velho} até hoje."${sangue}`,
+        opcoes: [
+          { t: 'Estender a mão: "a briga não é nossa"', f: () => { a.dados.r += 2; p.rel = clamp(p.rel + 15); return `${p.nome} hesitou, olhou para a sua mão por um segundo longo demais e apertou. Uma trégua frágil.`; } },
+          { t: 'Defender a honra da família', f: () => { a.dados.r -= 1; mod({ feliz: 2 }); p.rel = clamp(p.rel - 5); return `Você lembrou ${p.nome} de todas as vezes que a família ${ga(p, 'dele', 'dela')} perdeu. Ponto para os seus, guerra para todos.`; } },
+          { t: 'Fingir que não ouviu', f: () => `Você sorriu amarelo e saiu de fininho. ${p.nome} ficou com a última palavra, como sempre.` },
+        ] };
+    },
+    proximo: (a) => V.idade + (a.cap === 1 ? R(3, 6) : R(5, 9)),
+    caps: {
+      2(a, p) {
+        if (V.trab || V.idade >= 22) {
+          return { texto: `Você e ${p.nome} disputam a mesma coisa de novo: ${pick(['uma promoção na mesma empresa', 'a presidência da associação de moradores', 'o último terreno bom do bairro', 'a vaga de técnico(a) do time de várzea'])}. As duas famílias estão de olho.`,
+            opcoes: [
+              { t: 'Propor dividir', f: () => { a.dados.r += 2; p.rel = clamp(p.rel + 12); karma(2); return `Ninguém acreditou, mas vocês dividiram. As tias das duas famílias passaram a semana comentando.`; } },
+              { t: 'Ganhar no mérito', f: () => { const ok = P(0.45 + (V.st.intel - 50) / 200 + sorte()); a.dados.r += ok ? 0 : -1; mod({ feliz: ok ? 6 : -4 }); return ok ? `Você ganhou, limpo. ${p.nome} reconheceu, entre dentes.` : `${p.nome} levou. E fez questão de postar a foto.`; } },
+              { t: 'Jogar sujo', ruim: true, f: () => { a.dados.r -= 2; karma(-5); p.rel = clamp(p.rel - 15); return `Você ganhou com uma fofoca bem plantada. A rixa ganhou mais um capítulo para os netos.`; } },
+            ] };
+        }
+        return { texto: `${p.nome} riscou seu nome na carteira da escola e escreveu embaixo: "família de perdedores".`,
+          opcoes: [
+            { t: 'Escrever "e a sua de chorões"', f: () => { a.dados.r -= 1; mod({ feliz: 2 }); return 'A diretora chamou as duas famílias. De novo.'; } },
+            { t: `Perguntar a ${p.nome} por que essa raiva`, f: () => { a.dados.r += 2; p.rel = clamp(p.rel + 12); return `${p.nome} contou que só repete o que ouve em casa. Vocês ficaram em silêncio, do mesmo lado pela primeira vez.`; } },
+          ] };
+      },
+      3(a, p) {
+        const r = rx() || {};
+        if (a.dados.r >= 2) {
+          return { texto: `${p.nome} apareceu com um bolo e uma caixa de fotos antigas: ${r.nome || 'o(a) antigo(a) rival'} e ${r.de || 'seu pai/sua mãe'} juntos, rindo, antes da briga. "Acho que a gente pode parar por aqui."`, fim: true,
+            opcoes: [
+              { t: 'Selar a paz entre as famílias', f: () => { p.tipo = 'amigo'; p.rel = 85; p.papel = ['Amigo de família', 'Amiga de família']; mod({ feliz: 10 }); karma(4); encerrar(a, 'paz', { icone: '🕊️', texto: `Encerrou a rixa entre os ${V.sobrenome} e os ${p.sobrenome} com ${p.nome}.`, peso: 5 }); return 'Um almoço com as duas famílias na mesma mesa. Ninguém lembrava direito por que tinha começado.'; } },
+              { t: 'Aceitar o bolo, mas não a paz', f: () => { p.rel = clamp(p.rel + 5); encerrar(a, 'eterna', { texto: `Comeu o bolo de ${p.nome}, mas a rixa entre as famílias continua.`, peso: 4 }); return 'O bolo estava ótimo. O orgulho, maior ainda.'; } },
+            ] };
+        }
+        return { texto: `${p.nome} disse numa entrevista à rádio local que "certas famílias deviam se mudar da cidade". Todo mundo entendeu de quem era.`, fim: true,
+          opcoes: [
+            { t: 'Responder na mesma rádio', f: () => { mod({ feliz: 3 }); encerrar(a, 'eterna', { texto: `A rixa com os ${p.sobrenome} atravessou mais uma geração.`, peso: 4 }); return 'A rádio bateu recorde de audiência. Seus netos vão herdar essa briga.'; } },
+            { t: 'Deixar para lá, por cansaço', f: () => { karma(3); encerrar(a, 'cansaco', { texto: `Cansou da rixa com os ${p.sobrenome} e simplesmente parou de brigar.`, peso: 4 }); return 'Você parou de responder. Rixa sem resposta morre de fome.'; } },
+          ] };
+      },
+    },
+    resumo: (a, p) => `Rixa de família desde ${(rx() && rx().desde) || '?'}. Clima: ${a.dados.r >= 2 ? 'trégua' : a.dados.r <= -1 ? 'guerra' : 'tenso'}.`,
+    luto: (a, p) => `${p.nome} faleceu. No enterro, as duas famílias ficaram em lados opostos da capela, e ninguém soube o que fazer com as flores.`,
+  };
+
+  const DEFS = [rival, amor, socio, segredo, rixa];
 
   // =====================================================================
   //  MOTOR
@@ -460,6 +522,25 @@
       return V.arcos.ativos.map((a) => { const d = def(a.id), p = pessoa(a); return { id: a.id, nome: d.nome(p), icone: d.icone, pessoaId: a.pessoaId, cap: a.cap, total: d.total, resumo: p ? d.resumo(a, p) : '' }; });
     },
     concluidos() { return V && V.arcos ? V.arcos.fim.map((f) => ({ ...f, icone: (def(f.id) || {}).icone })) : []; },
+    // fase 3 (dinastia.js): semeia a rixa no herdeiro e lê o rival desta vida para a próxima
+    semearRixa(r) { if (V && V.arcos && r && r.familia) V.arcos.rixa = { familia: r.familia, nome: r.nome || '', sexo: r.sexo || 'M', de: r.de || '', deSexo: r.deSexo || 'M', desde: r.desde || anoAtual(), geracoes: r.geracoes || 1 }; },
+    rixaDestaVida() {
+      // devolve o que a rivalidade desta vida deixa para a próxima geração: { familia, nome, sexo, clima: 'hostil'|'paz' } ou null
+      if (!V || !V.arcos) return null;
+      const A = V.arcos, pes = (id) => V.pessoas.find((p) => p.id === id);
+      const fimRixa = A.fim.find((f) => f.id === 'rixa');
+      const ativaRixa = A.ativos.find((a) => a.id === 'rixa');
+      if (A.rixa) {
+        const p = pes((ativaRixa || fimRixa || {}).pessoaId);
+        if (fimRixa && ['paz', 'cansaco'].includes(fimRixa.desfecho)) return { ...A.rixa, clima: 'paz' };
+        return { ...A.rixa, nome: p ? p.nome : A.rixa.nome, sexo: p ? p.sexo : A.rixa.sexo, clima: 'hostil', herdada: true };
+      }
+      const ativo = A.ativos.find((a) => a.id === 'rival'), fim = A.fim.find((f) => f.id === 'rival');
+      const p = pes((ativo || fim || {}).pessoaId);
+      if (!p) return null;
+      const hostil = ativo ? (ativo.dados && ativo.dados.r <= 0) : ['rancor', 'eterna', 'luto'].includes(fim.desfecho);
+      return hostil ? { familia: p.sobrenome, nome: p.nome, sexo: p.sexo, clima: 'hostil' } : null;
+    },
     pendentes() {
       if (!V || !V.arcos) return [];
       return V.arcos.ativos.map((a) => { const p = pessoa(a), d = def(a.id); return p ? `A história com ${p.nome} (${d.nome(p).toLowerCase()}) ficou sem final.` : ''; }).filter(Boolean);

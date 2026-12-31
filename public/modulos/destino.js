@@ -41,6 +41,7 @@
   const topoDe = (id) => { const e = empregoPorId(id); return e ? e.cargos.length - 1 : 99; };
   const temT = (id) => (typeof temTraco === 'function' ? temTraco(id) : false);
   const logTem = (re) => V.log.some((e) => e.linhas.some((l) => re.test(l.t)));
+  const gemeo = () => V.pessoas.find((p) => p.gemeo && (p.tipo === 'irmao'));
 
   // =====================================================================
   //  SONHOS
@@ -120,8 +121,67 @@
         { id: 'renda', nome: 'Viver de renda', acao: 'ter renda passiva maior que as contas do ano — dividendos e aluguéis', ok: () => !!V.marcos.vivendoDeRenda },
         { id: 'livre', nome: 'Parar de trabalhar antes dos 45', acao: 'parar de trabalhar antes dos 45, vivendo de renda', ok: () => V.idade <= 45 && V.idade >= 20 && !V.trab && !!V.marcos.vivendoDeRenda && patrimonio() >= 1e6 },
       ] },
+    // ---------- sonhos exclusivos das origens (E9): só aparecem para quem nasceu com a carta (s.so = id da origem)
+    { id: 'feira', so: 'feirantes', icone: '🍍', nome: 'Do caixote ao supermercado', frase: 'Começou vendendo fruta no grito; vai terminar com carrinho de compras com o seu sobrenome.',
+      titulo: ['Rei da feira', 'Rainha da feira'], peso: () => 1.5,
+      marcos: [
+        { id: 'cedo', nome: 'Trabalhar antes dos 20', acao: 'arrumar um emprego ou um bico antes dos 20 — aba Carreira', ok: () => V.idade <= 20 && (!!V.trab || Object.keys(V.exp || {}).length > 0) || (V.marcos.negocios || 0) > 0 || empresas().length > 0 },
+        { id: 'banca', nome: 'Abrir a própria banca', acao: 'abrir um negócio — aba Carreira › Negócios', ok: () => (V.marcos.negocios || 0) > 0 || empresas().length > 0 },
+        { id: 'rede', nome: 'Dois negócios ou 3 unidades', prog: () => Math.max(empresas().length / 2, Math.max(0, ...empresas().map((e) => e.filiais || 0)) / 3), acao: 'ter 2 negócios ou uma empresa com 3 unidades', ok: () => empresas().length >= 2 || empresas().some((e) => e.filiais >= 3) },
+        { id: 'mercado', nome: 'Negócios valendo R$ 2 milhões', prog: () => empresas().reduce((a, e) => a + valorEmp(e), 0) / 2e6, acao: 'fazer seus negócios somarem R$ 2 milhões', ok: () => empresas().reduce((a, e) => a + valorEmp(e), 0) >= 2e6 },
+      ] },
+    { id: 'resgate', so: 'falido', icone: '🏚️', nome: 'Reerguer o sobrenome', frase: 'O avô perdeu tudo numa mesa de pôquer. Você vai ganhar tudo de volta, sem baralho.',
+      titulo: ['Restaurador do nome', 'Restauradora do nome'], peso: () => 1.5,
+      marcos: [
+        { id: 'diploma', nome: 'Pegar um diploma', prog: () => (V.edu.facul ? V.edu.facul.ano / 5 : 0), acao: 'formar-se numa faculdade — aba Carreira › Estudos', ok: () => V.edu.cursos.length > 0 },
+        { id: 'base', nome: 'R$ 300 mil de patrimônio', prog: () => patrimonio() / 3e5, acao: 'chegar a R$ 300 mil de patrimônio', ok: () => patrimonio() >= 3e5 },
+        { id: 'volta', nome: 'R$ 1,5 milhão de patrimônio', prog: () => patrimonio() / 1.5e6, acao: 'chegar a R$ 1,5 milhão — invista e não aposte', ok: () => patrimonio() >= 1.5e6 },
+        { id: 'casarao', nome: 'Recomprar uma casa de praia ou mansão', acao: 'comprar uma casa de praia ou uma mansão — aba Bens', ok: () => V.bens.some((b) => b.tipo === 'imovel' && (b.id === 'praia' || b.id === 'mansao')) },
+      ] },
+    { id: 'raizes', so: 'interior', icone: '🌾', nome: 'Orgulho da cidade natal', frase: 'Na sua terra, todo mundo vai dizer: "Eu conheci quando era deste tamanhinho."',
+      titulo: ['Filho ilustre', 'Filha ilustre'], peso: () => 1.5,
+      marcos: [
+        { id: 'diploma', nome: 'Primeiro diploma da rua', prog: () => (V.edu.facul ? V.edu.facul.ano / 5 : 0), acao: 'formar-se numa faculdade — aba Carreira › Estudos', ok: () => V.edu.cursos.length > 0 },
+        { id: 'bom', nome: 'Fama de gente boa (karma 70)', prog: () => V.karma / 70, acao: 'chegar a karma 70 — ajude quem precisa', ok: () => V.karma >= 70 },
+        { id: 'nome', nome: 'Um mandato ou fama 40', prog: () => V.fama / 40, acao: 'eleger-se para algum cargo ou chegar a fama 40', ok: () => nivelPol() >= 1 || V.fama >= 40 },
+        { id: 'estatua', nome: 'Prefeito(a), deputado(a) ou fama 70', prog: () => V.fama / 70, acao: 'eleger-se prefeito(a) ou deputado(a), ou chegar a fama 70', ok: () => nivelPol() >= 2 || V.fama >= 70 },
+      ] },
+    { id: 'holofote', so: 'artista', icone: '🎭', nome: 'Superar a fama dos pais', frase: 'Seus pais foram famosos no bairro. Você vai ser famoso(a) no país.',
+      titulo: ['Estrela da família', 'Estrela da família'], peso: () => 1.5,
+      marcos: [
+        { id: 'palco', nome: 'Subir ao palco ou mil seguidores', prog: () => Math.log10(seguidores() + 1) / 3, acao: 'começar uma carreira de palco ou chegar a mil seguidores — aba Fazer', ok: () => auge() >= 0 || seguidores() >= 1000 },
+        { id: 'nome', nome: 'Fama 40 ou 2º degrau do palco', prog: () => V.fama / 40, acao: 'chegar a fama 40 ou ao 2º degrau do palco', ok: () => auge() >= 2 || V.fama >= 40 },
+        { id: 'estrela', nome: 'Fama 65 ou 3º degrau do palco', prog: () => V.fama / 65, acao: 'chegar a fama 65 ou ao 3º degrau do palco', ok: () => auge() >= 3 || V.fama >= 65 },
+        { id: 'maior', nome: 'Fama 85', prog: () => V.fama / 85, acao: 'chegar a fama 85 — mais famoso(a) que qualquer um lá de casa', ok: () => V.fama >= 85 },
+      ] },
+    { id: 'pontes', so: 'imigrante', icone: '🌉', nome: 'Uma ponte entre dois mundos', frase: 'Metade de você é daqui, metade de lá, e as duas metades falam alto.',
+      titulo: ['Cidadão de dois mundos', 'Cidadã de dois mundos'], peso: () => 1.5,
+      marcos: [
+        { id: 'lingua', nome: 'Fluência na língua da família', prog: () => (V.local && V.local.idiomas ? Math.max(0, ...Object.values(V.local.idiomas)) / 60 : 0), acao: 'chegar a 60% num idioma — aba Fazer › Curso de idioma', ok: () => idiomasFluentes() >= 1 },
+        { id: 'visitas', nome: '3 viagens', prog: () => (V.marcos.viagens || 0) / 3, acao: 'fazer 3 viagens — aba Fazer › Viajar', ok: () => (V.marcos.viagens || 0) >= 3 },
+        { id: 'fora', nome: 'Morar fora do Brasil', acao: 'morar em outro país — aba Bens › Onde você mora', ok: () => paises() >= 2 },
+        { id: 'duas', nome: 'Negócio próprio ou 2 idiomas', acao: 'abrir um negócio ou chegar a 60% em 2 idiomas', ok: () => idiomasFluentes() >= 2 || empresas().length > 0 || (V.marcos.negocios || 0) > 0 },
+      ] },
+    { id: 'dupla', so: 'gemeo', icone: '👯', nome: 'Unha e carne para sempre', frase: 'Vocês dividiram o útero, o quarto e a culpa. Agora falta dividir a vida.',
+      titulo: ['Gêmeo inseparável', 'Gêmea inseparável'], peso: () => 1.5,
+      marcos: [
+        { id: 'teen', nome: 'Relação 80+ com o(a) gêmeo(a) aos 18', prog: () => { const p = gemeo(); return p ? p.rel / 80 : 0; }, acao: 'manter a relação com seu gêmeo(a) em 80% até os 18 — aba Pessoas', ok: () => { const p = gemeo(); return V.idade >= 18 && !!p && p.vivo && p.rel >= 80; } },
+        { id: 'diploma', nome: 'Pegar um diploma', prog: () => (V.edu.facul ? V.edu.facul.ano / 5 : 0), acao: 'formar-se numa faculdade — aba Carreira › Estudos', ok: () => V.edu.cursos.length > 0 },
+        { id: 'padrinho', nome: 'Ter um filho com o(a) gêmeo(a) por perto', acao: 'ter um filho com a relação com seu gêmeo(a) em 75%+', ok: () => { const p = gemeo(); return filhos().length > 0 && !!p && p.vivo && p.rel >= 75; } },
+        { id: 'sessenta', nome: 'Juntos aos 60', acao: 'chegar aos 60 com seu gêmeo(a) vivo(a) e a relação em 80%+', ok: () => { const p = gemeo(); return V.idade >= 60 && !!p && p.vivo && p.rel >= 80; } },
+      ] },
+    { id: 'destaque', so: 'cacula', icone: '📣', nome: 'Ser notado(a) na multidão', frase: 'Em casa você era "o(a) menor". Lá fora, vai ser "aquele(a)".',
+      titulo: ['Caçula prodígio', 'Caçula prodígio'], peso: () => 1.5,
+      marcos: [
+        { id: 'diploma', nome: 'Primeiro diploma dos irmãos', prog: () => (V.edu.facul ? V.edu.facul.ano / 5 : 0), acao: 'formar-se numa faculdade — aba Carreira › Estudos', ok: () => V.edu.cursos.length > 0 },
+        { id: 'base', nome: 'R$ 500 mil de patrimônio', prog: () => patrimonio() / 5e5, acao: 'chegar a R$ 500 mil de patrimônio', ok: () => patrimonio() >= 5e5 },
+        { id: 'nome', nome: 'Fama 40 ou um mandato', prog: () => V.fama / 40, acao: 'chegar a fama 40 ou eleger-se para algum cargo', ok: () => V.fama >= 40 || nivelPol() >= 1 },
+        { id: 'topo', nome: 'R$ 2 milhões ou fama 70', prog: () => Math.max(patrimonio() / 2e6, V.fama / 70), acao: 'chegar a R$ 2 milhões ou a fama 70', ok: () => patrimonio() >= 2e6 || V.fama >= 70 },
+      ] },
   ];
   const sonhoPorId = (id) => SONHOS.find((s) => s.id === id);
+  // sonho exclusivo vale só para a origem dele
+  const sonhoLiberado = (s) => !s.so || (V && V.origem === s.so);
 
   // =====================================================================
   //  ESTADO
@@ -308,8 +368,11 @@
   //  OFERTA DE SONHO, CRISE DOS 40 E HERDEIRO
   // =====================================================================
   function sortearSonhos(n, sem = []) {
-    const pool = SONHOS.filter((s) => !sem.includes(s.id)).map((s) => ({ s, w: Math.max(0.3, s.peso()) }));
+    const pool = SONHOS.filter((s) => !sem.includes(s.id) && sonhoLiberado(s)).map((s) => ({ s, w: Math.max(0.3, s.peso()) }));
     const out = [];
+    // o sonho da origem sempre aparece na oferta (sem gastar sorteio: não mexe no Math.random)
+    const k0 = pool.findIndex((x) => x.s.so);
+    if (k0 >= 0 && n > 0) out.push(pool.splice(k0, 1)[0].s);
     while (out.length < n && pool.length) {
       const tot = pool.reduce((a, x) => a + x.w, 0);
       let r = Math.random() * tot, k = 0;
@@ -430,7 +493,21 @@
     const m3 = d.momentos.filter((m) => m.peso >= 3 && m.tipo !== 'loteria').length;
     const nMarcos = Object.keys(d.marcos || {}).length + (d.abandonado ? Math.round((d.abandonado.pct || 0) / 25) : 0);
     const trajetoria = clamp(metasOk * 10 + Math.min(encr, 4) * 3 + Math.min(m3, 25) * 2 + V.edu.cursos.length * 8 + nMarcos * 6);
-    return { sonho: clamp(sonho), pessoas, marca, paz, trajetoria };
+    // fase 3: outros módulos (promessas, redenção…) somam parciais pelo gancho eixoExtra → { pessoas, paz, marca, trajetoria }
+    const x = eixoExtra();
+    return { sonho: clamp(sonho), pessoas: clamp(pessoas + x.pessoas), marca: clamp(marca + x.marca), paz: clamp(paz + x.paz), trajetoria: clamp(trajetoria + x.trajetoria) };
+  }
+  const EXTRA_MAX = 20;   // teto do efeito somado de todos os módulos, por eixo
+  function eixoExtra() {
+    const out = { pessoas: 0, paz: 0, marca: 0, trajetoria: 0 };
+    let lista = [];
+    try { lista = hook('eixoExtra'); } catch (e) { console.error('destino.eixoExtra', e); }
+    for (const r of lista) {
+      if (!r || typeof r !== 'object') continue;
+      for (const k in out) { const v = Number(r[k]); if (isFinite(v)) out[k] += v; }
+    }
+    for (const k in out) out[k] = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, Math.round(out[k])));
+    return out;
   }
 
   // fase 2: escala linear (a curva antiga achatava a diferença entre quem se esforça e quem joga no automático)
@@ -448,6 +525,7 @@
   function substantivos(e) {
     const d = D(), s = sonhoPorId(d.sonho), out = [];
     if (s && pctSimples(s) === 100) out.push(g(...s.titulo));
+    if (V.redencao && V.redencao.completa) out.push(g('Renascido', 'Renascida'));   // volta por cima (redencao.js)
     if (out.length) return out;
     if (mandatos().length) out.push(nomeCargoPol(mandatos().reduce((a, m) => ((cargoPol(m) || { nivel: 0 }).nivel > (cargoPol(a) || { nivel: 0 }).nivel ? m : a))));
     if (V.trab) out.push(V.trab.cargo);
@@ -875,7 +953,8 @@
     retrospectiva,
     pedirPausa() { const d = D(); if (!d || !d.pausar) return false; d.pausar = false; return true; },
     // usados por arcos.js e testes
-    registrar, caminho, SONHOS, nota: () => (D() ? calcNota() : null),
+    registrar, caminho, SONHOS, nota: () => (D() ? calcNota() : null), eixoExtra,
+    sonhoDaOrigem: (origem) => { const s = SONHOS.find((x) => x.so === origem); return s ? { id: s.id, icone: s.icone, nome: s.nome, frase: s.frase } : null; },
   };
 
   // =====================================================================
@@ -929,6 +1008,8 @@
         if (d.snap) comparar(d.snap, agora).forEach((m) => registrar(m));
         d.snap = agora;
         checarMarcos(true);
+        // fase 3: últimos registros antes de fechar a retrospectiva (metas de dinastia da hora da morte)
+        try { hook('antesRetro'); } catch (e) { console.error('destino.antesRetro', e); }
         d.retro = null;
         const r = retrospectiva();
         const c = S.cemiterio[0];

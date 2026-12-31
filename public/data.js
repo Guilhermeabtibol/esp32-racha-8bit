@@ -690,3 +690,47 @@ const RODADAS_STARTUP = [
   { id: 'seriec', nome: 'Série C',           icone: '🚀', gate: 88, aporte: [250e6, 600e6],  pct: [0.12, 0.18], fundos: ['Megafundo Horizonte', 'o fundo soberano de um país que você nem sabia que existia'] },
 ];
 const UNICORNIO = 5e9;   // ~US$ 1 bilhão de valuation
+
+// =====================================================================
+//  Fase 3 · O mundo também envelhece (modulos/mundo.js)
+// =====================================================================
+// Profissões do futuro: só aparecem quando a onda tecnológica (era) chega neste mundo.
+// era: id da era em mundo.js. Sem mundo.js, ficam sempre disponíveis.
+EMPREGOS.push(
+  { id: 'treinador_ia', nome: 'Treinamento de IAs', icone: '🤖', idade: [18, 99], form: 2, era: 'assistentes',
+    cargos: [['Rotulador de dados', 24000], ['Treinador de IA', 48000], ['Domador de modelos', 95000], ['Chefe de comportamento de IA', 180000]] },
+  { id: 'drone', nome: 'Frota de drones', icone: '🛸', idade: [18, 99], form: 1, era: 'drones',
+    cargos: [['Piloto de drone de entrega', 28000], ['Controlador de tráfego aéreo baixo', 45000], ['Chefe de frota', 80000]] },
+  { id: 'solar', nome: 'Energia solar', icone: '☀️', idade: [16, 99], form: 1, era: 'verde',
+    cargos: [['Ajudante de instalação', 22000], ['Instalador solar', 38000], ['Projetista de microrredes', 70000], ['Gerente de usina de bairro', 110000]] },
+  { id: 'robotica', nome: 'Assistência de robôs', icone: '🦾', idade: [16, 99], form: 1, era: 'robos',
+    cargos: [['Aprendiz de robótica', 21000], ['Mecânico de robôs domésticos', 40000], ['Psicólogo de robô teimoso', 72000], ['Dono de oficina robótica', 120000]] },
+  { id: 'bioimpressao', nome: 'Laboratório de órgãos', icone: '🧬', idade: [22, 99], form: 3, curso: 'enf', era: 'bio',
+    cargos: [['Técnico de bioimpressão', 60000], ['Bioimpressor', 110000], ['Arquiteto de órgãos', 210000]] },
+  { id: 'memorias', nome: 'Estúdio de memórias imersivas', icone: '🥽', idade: [18, 99], form: 2, era: 'imersiva',
+    cargos: [['Editor de lembranças', 30000], ['Curador de memórias', 58000], ['Diretor de nostalgia', 120000]] },
+  { id: 'climatico', nome: 'Reparo climático', icone: '🌱', idade: [22, 99], form: 3, curso: 'eng', era: 'reparo',
+    cargos: [['Engenheiro climático júnior', 75000], ['Engenheiro climático', 130000], ['Regente de nuvens', 260000]] },
+  { id: 'orbital', nome: 'Turismo orbital', icone: '🚀', idade: [21, 50], form: 2, prova: { saude: 60 }, era: 'orbita',
+    cargos: [['Comissário orbital', 70000], ['Guia de caminhada espacial', 140000], ['Comandante de hotel orbital', 300000]] },
+);
+
+// A virose das epidemias fictícias (min alto: o sorteio comum de doenças não escolhe)
+DOENCAS.push({ id: 'epidemia', nome: 'Virose da epidemia', dano: 6, cura: 0.85, sozinha: 0.6, min: 999 });
+
+// Eventos ligados ao mundo (só acontecem no ano do megaevento / da epidemia)
+EVENTOS.push(
+  { id: 'mundo_final', min: 8, max: 90, p: 0.6, cond: () => !!(globalThis.MUNDO && MUNDO.mega()),
+    run: () => { const m = MUNDO.mega(); return { titulo: `${m.icone} A final é aqui`, texto: `O país sedia ${m.nome} e a final vai ser no estádio novo, a meia hora da sua casa. Os cambistas já estão na porta.`,
+      opcoes: [
+        { t: 'Comprar o ingresso, custe o que custar', off: V.dinheiro < 3000, f: () => { const x = Math.min(V.dinheiro, R(3, 8) * 1000); din(-x); mod({ feliz: 10 }); if (globalThis.DESTINO) DESTINO.registrar({ icone: m.icone, texto: `Esteve no estádio na final de ${m.nome} em casa.`, peso: 2, tipo: 'mundo' }); return `Você pagou ${fmt(x)} e gritou até perder a voz. Vai contar essa história para os netos.`; } },
+        { t: 'Ver no telão do bar com a turma', f: () => { mod({ feliz: 5 }); const a = pick(vivos('amigo')); if (a) a.rel = clamp(a.rel + 5); return `${a ? a.nome + ' pagou' : 'Alguém pagou'} a primeira rodada e o bar inteiro se abraçou no fim.`; } },
+        { t: 'Vender bandeirinha na porta do estádio', f: () => { const x = R(2, 6) * 1000; din(x); mod({ feliz: 2 }); return `Você vendeu bandeirinhas a tarde toda e lucrou ${fmt(x)}. O jogo, ouviu pelo radinho.`; } },
+      ] }; } },
+  { id: 'mundo_epidemia', min: 18, max: 90, p: 0.35, cond: () => !!(globalThis.MUNDO && MUNDO.epidemia()) && pais().some((p) => p.idade >= 65),
+    run: () => { const p = pais().filter((x) => x.idade >= 65).sort((a, b) => b.idade - a.idade)[0]; const nome = MUNDO.epidemia(); return { titulo: '😷 Visita na janela', texto: `Com a ${nome} rondando, ${p.nome} (${p.idade} anos) está isolad${p.sexo === 'F' ? 'a' : 'o'} em casa e morrendo de saudade.`,
+      opcoes: [
+        { t: 'Visitar pela janela, toda semana', f: () => { p.rel = clamp(p.rel + 8); mod({ feliz: 3 }); return `Toda semana, você e ${p.nome} conversaram pelo vidro. Virou o compromisso mais sagrado do ano.`; } },
+        { t: 'Ligar de vez em quando', f: () => { p.rel = clamp(p.rel - 2); return `Você ligou umas três vezes no ano. ${p.nome} disse que entendia.`; } },
+      ] }; } },
+);

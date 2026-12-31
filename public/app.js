@@ -156,23 +156,24 @@ const patrimonio = () => V.dinheiro + totalInvest() + valorEmpresas() + V.bens.r
 // =====================================================================
 //  NASCER
 // =====================================================================
-function nascer({ nome, sobrenome, sexo, cidade }) {
+function nascer({ nome, sobrenome, sexo, cidade, origem }) {
   const ano = new Date().getFullYear();
   V = {
     nome, sobrenome, sexo, cidade, anoNasc: ano, idade: 0, seq: 0, geracao: 1,
     st: { feliz: R(60, 95), saude: R(70, 100), intel: R(20, 90), beleza: R(20, 90) },
     fama: 0, dinheiro: 0, log: [], pessoas: [], bens: [], doencas: [], feitos: [], acoes: {},
     escola: null, edu: { form: 0, nota: R(45, 75), facul: null, cursos: [] },
-    trab: null, aposentado: false, pensao: 0, moraComPais: true, cnh: false, morto: false, causa: '',
+    trab: null, aposentado: false, pensao: 0, moraComPais: true, cnh: false, morto: false, causa: '', origem: origem || 'comum',
   };
   migrar();
   criarFamilia();
-  hook('nascer');
+  hook('nascer', { nome, sobrenome, sexo, cidade, origem: V.origem });   // origens.js aplica a carta de origem (E9)
   add(`Você nasceu ${sexo === 'F' ? 'menina' : 'menino'} em ${cidade}, no ano de ${ano}.`, 'big');
   const m = V.pessoas.find((p) => p.tipo === 'mae'), pai = V.pessoas.find((p) => p.tipo === 'pai');
   add(`Sua mãe é ${nomeCompleto(m)} (${m.idade} anos) e seu pai é ${nomeCompleto(pai)} (${pai.idade} anos).`);
   const irm = vivos('irmao');
   if (irm.length) add(`Você tem ${irm.length === 1 ? '1 irmão(ã)' : irm.length + ' irmãos'}: ${irm.map((i) => i.nome).join(', ')}.`);
+  hook('nasceu', { origem: V.origem });   // narrativa da origem, depois da apresentação da família
   tab = 'vida';
   save(); render();
 }
@@ -1303,16 +1304,16 @@ function render() {
   applyTheme();
   const view = $('#view');
   const top = $('.topbar'), nav = $('.tabbar');
-  const semVida = !V || tab === 'nova';
-  top.classList.toggle('hidden', semVida);
-  nav.classList.toggle('hidden', semVida || (V && V.morto));
+  const semVida = (!V && tab !== 'lendas') || tab === 'nova';   // o Mural de Lendas abre mesmo sem vida
+  top.classList.toggle('hidden', semVida || !V);
+  nav.classList.toggle('hidden', semVida || !V || V.morto);
   if (semVida) { autoPara(); view.innerHTML = telaNova(); ligarNova(); return; }
-  if (V.morto && tab !== 'ajustes') tab = 'morte';
-  if (AUTO.on && (tab !== 'vida' || V.morto)) autoPara();
-  hud();
+  if (V && V.morto && tab !== 'ajustes' && tab !== 'lendas') tab = 'morte';
+  if (AUTO.on && (tab !== 'vida' || !V || V.morto)) autoPara();
+  if (V) hud();
   $$('.tabbar [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   const telas = Object.assign({ vida: telaVida, carreira: telaCarreira, pessoas: telaPessoas, bens: telaBens, fazer: telaFazer, ajustes: telaAjustes, morte: telaMorte }, ...MODULOS.map((m) => m.telas || {}));
-  view.innerHTML = (telas[tab] || telaVida)() + (tab === 'vida' ? '' : hook('secao', tab).join(''));
+  view.innerHTML = (telas[tab] || telaVida)() + (tab === 'vida' || !V ? '' : hook('secao', tab).join(''));
   ligar();
   if (tab === 'vida') { const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight; }
 }
@@ -1368,8 +1369,8 @@ function ligarNova() {
   }));
   $('#dNome').onclick = () => ($('#nNome').value = nomeAleatorio(sexo));
   $('#dSob').onclick = () => ($('#nSob').value = pick(SOBRENOMES));
-  $('#nascer').onclick = () => nascer({ nome: $('#nNome').value.trim() || nomeAleatorio(sexo), sobrenome: $('#nSob').value.trim() || pick(SOBRENOMES), sexo, cidade: $('#nCid').value });
-  $('#aleatoria').onclick = () => { const s = P(0.5) ? 'M' : 'F'; nascer({ nome: nomeAleatorio(s), sobrenome: pick(SOBRENOMES), sexo: s, cidade: pick(CIDADES) }); };
+  $('#nascer').onclick = () => nascer({ nome: $('#nNome').value.trim() || nomeAleatorio(sexo), sobrenome: $('#nSob').value.trim() || pick(SOBRENOMES), sexo, cidade: $('#nCid').value, origem: globalThis.ORIGENS ? ORIGENS.escolhida : 'comum' });
+  $('#aleatoria').onclick = () => { const s = P(0.5) ? 'M' : 'F'; nascer({ nome: nomeAleatorio(s), sobrenome: pick(SOBRENOMES), sexo: s, cidade: pick(CIDADES), origem: globalThis.ORIGENS ? ORIGENS.escolhida : 'comum' }); };
   if ($('#voltar')) $('#voltar').onclick = () => { tab = 'vida'; render(); };
 }
 
@@ -1462,7 +1463,7 @@ function telaCarreira() {
   const concursosHtml = secaoConcursos();
   h = '';
   if (V.idade >= 14) {
-    const vagas = EMPREGOS.filter((e) => !V.trab || e.id !== V.trab.id);
+    const vagas = EMPREGOS.filter((e) => (!V.trab || e.id !== V.trab.id) && (!globalThis.MUNDO || !MUNDO.vagaExiste || MUNDO.vagaExiste(e)));   // profissões do futuro só aparecem quando a era chega
     const abertas = vagas.filter((e) => !requisitos(e).length);
     // as vagas que você já pode pegar aparecem primeiro
     const ordem = [...abertas, ...vagas.filter((e) => requisitos(e).length)];
