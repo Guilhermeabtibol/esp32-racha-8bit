@@ -30,6 +30,7 @@
   const nomeCargoPol = (id) => { const c = cargoPol(id); return c ? g(c.m, c.f) : id; };
   const jaFoi = (id, nivel = 0) => !!((V.trab && V.trab.id === id && (V.trab.nivel || 0) >= nivel) || (V.exp && V.exp[id] && V.exp[id].nivel >= nivel));
   const seguidores = () => (V.pers && V.pers.rede && V.pers.rede.seg) || 0;
+  const auge = () => (V.palco && typeof V.palco.auge === 'number' ? V.palco.auge : -1);   // carreira de palco (palco.js): 0..5
   const filhos = () => V.pessoas.filter((p) => p.tipo === 'filho');
   const netos = () => V.pessoas.filter((p) => p.tipo === 'neto');
   const empresas = () => V.empresas || [];
@@ -78,9 +79,9 @@
       titulo: ['Celebridade', 'Celebridade'],
       peso: () => 1 + (temT('artistico') ? 0.6 : 0) + (temT('carismatico') ? 0.3 : 0) + (V.st.beleza > 72 ? 0.3 : 0) + (V.fama > 10 ? 0.3 : 0) + (logTem(/aplaudido\(a\) de pé|banda viralizou/) ? 0.4 : 0) - (temT('timido') ? 0.6 : 0),
       marcos: [
-        { id: 'dezmil', nome: '10 mil seguidores', prog: () => Math.log10(seguidores() + 1) / 4,  acao: 'chegar a 10 mil seguidores — aba Fazer › Perfil e redes sociais', ok: () => seguidores() >= 1e4 },
-        { id: 'milhao', nome: '1 milhão de seguidores', prog: () => (Math.log10(seguidores() + 1) - 4) / 2,  acao: 'chegar a 1 milhão de seguidores — poste com frequência', ok: () => seguidores() >= 1e6 },
-        { id: 'dezmi', nome: '10 milhões de seguidores', prog: () => seguidores() / 1e7,  acao: 'chegar a 10 milhões de seguidores — viralize!', ok: () => seguidores() >= 1e7 },
+        { id: 'dezmil', nome: '10 mil seguidores ou palco', prog: () => Math.max(Math.log10(seguidores() + 1) / 4, auge() >= 0 ? (auge() + 1) / 3 : 0),  acao: 'chegar a 10 mil seguidores ou ao 2º degrau de uma carreira de palco — aba Fazer › Perfil e redes sociais', ok: () => seguidores() >= 1e4 || auge() >= 2 },
+        { id: 'milhao', nome: '1 milhão de seguidores ou estrela', prog: () => Math.max((Math.log10(seguidores() + 1) - 4) / 2, auge() >= 2 ? (auge() - 1) / 2 : 0),  acao: 'chegar a 1 milhão de seguidores ou ao 3º degrau do palco — poste com frequência', ok: () => seguidores() >= 1e6 || auge() >= 3 },
+        { id: 'dezmi', nome: '10 milhões de seguidores ou ídolo', prog: () => Math.max(seguidores() / 1e7, auge() >= 3 ? 0.5 : 0),  acao: 'chegar a 10 milhões de seguidores ou ao 4º degrau do palco — viralize!', ok: () => seguidores() >= 1e7 || auge() >= 4 },
         { id: 'fama90', nome: 'Fama 90', prog: () => V.fama / 90,  acao: 'chegar a fama 90 — o Brasil inteiro tem que saber quem você é', ok: () => V.fama >= 90 },
       ] },
     { id: 'vidas', icone: '🩺', nome: 'Salvar vidas', frase: 'Jaleco branco, plantão longo e muita gente te agradecendo.',
@@ -128,7 +129,8 @@
   function novoDestino(idade) {
     return { sonho: null, marcos: {}, momentos: [], decada: Math.floor((idade || 0) / 10), pausar: false,
       prox: (idade || 0) >= 12 ? (idade || 0) + 1 : R(12, 16), recusas: 0, crise: false, abandonado: null, herdado: false,
-      legado: null, caminhos: [], flags: {}, felizSoma: 0, felizN: 0, snap: null, retro: null };
+      legado: null, caminhos: [], flags: {}, felizSoma: 0, felizN: 0, snap: null, retro: null,
+      meta: null, metas: [], metaPaz: 0, decSnap: null };
   }
   const D = () => (V && V.destino) || null;
 
@@ -143,6 +145,9 @@
     if (!d.marcos || typeof d.marcos !== 'object') d.marcos = {};
     if (!d.flags || typeof d.flags !== 'object') d.flags = {};
     if (d.sonho && !sonhoPorId(d.sonho)) d.sonho = null;
+    if (!Array.isArray(d.metas)) d.metas = [];
+    if (d.meta && (typeof d.meta !== 'object' || !d.meta.id)) d.meta = null;
+    if (typeof d.metaPaz !== 'number') d.metaPaz = 0;
   }
 
   // =====================================================================
@@ -294,6 +299,7 @@
       }
       d.snap = agora;
       if (!V.morto && checarMarcos().length) mudou = true;
+      if (!V.morto && d.meta && checarMeta() === 'ok') mudou = true;
       if (mudou && !V.morto) save();
     } finally { verificando = false; }
   }
@@ -416,17 +422,24 @@
     const marca = clamp(top * 0.75 + med * 0.25);
     // Paz: felicidade média ao longo da vida e karma
     const felMedia = d.felizN ? d.felizSoma / d.felizN : V.st.feliz;
-    const paz = clamp(felMedia * 0.7 + V.karma * 0.3);
-    return { sonho: clamp(sonho), pessoas, marca, paz };
+    const metasOk = (d.metas || []).filter((m) => m.res === 'ok').length;
+    const paz = clamp(felMedia * 0.7 + V.karma * 0.3 + Math.min(30, d.metaPaz || metasOk * META_PAZ));
+    // Trajetória: o que a vida conquistou com esforço (metas, encruzilhadas encaradas, momentos marcantes,
+    // diplomas, marcos do sonho). Pesa mais que a sorte de nascer/ganhar na loteria.
+    const encr = V.encruz && Array.isArray(V.encruz.feitas) ? V.encruz.feitas.length : 0;
+    const m3 = d.momentos.filter((m) => m.peso >= 3 && m.tipo !== 'loteria').length;
+    const nMarcos = Object.keys(d.marcos || {}).length + (d.abandonado ? Math.round((d.abandonado.pct || 0) / 25) : 0);
+    const trajetoria = clamp(metasOk * 10 + Math.min(encr, 4) * 3 + Math.min(m3, 25) * 2 + V.edu.cursos.length * 8 + nMarcos * 6);
+    return { sonho: clamp(sonho), pessoas, marca, paz, trajetoria };
   }
 
-  const CURVA = 0.6;
-  // faixas calibradas com 300 vidas de bot aleatório (notas p20 44, p50 48, p80 54, p95 59)
-  const LETRAS = [[68, 'S'], [56, 'A'], [49, 'B'], [44, 'C'], [0, 'D']];
+  // fase 2: escala linear (a curva antiga achatava a diferença entre quem se esforça e quem joga no automático)
+  // faixas calibradas com 800 vidas de bot aleatório (p20 39, p50 50, p80 60, p95 69)
+  const LETRAS = [[71, 'S'], [60, 'A'], [50, 'B'], [39, 'C'], [0, 'D']];
   function calcNota() {
     const e = eixos();
-    const bruta = e.sonho * 0.4 + e.pessoas * 0.2 + e.marca * 0.2 + e.paz * 0.2;
-    const nota = clamp(100 * Math.pow(Math.max(0, bruta) / 100, CURVA));   // curva: vidas comuns ficam no meio da escala
+    const bruta = e.sonho * 0.25 + e.pessoas * 0.2 + e.marca * 0.15 + e.paz * 0.2 + e.trajetoria * 0.2;
+    const nota = clamp(4 + bruta * 1.12);
     const letra = V.idade < 12 && !D().momentos.some((m) => m.peso >= 3) ? 'Vida em branco' : LETRAS.find(([n]) => nota >= n)[1];
     return { nota, letra, eixos: e };
   }
@@ -444,6 +457,7 @@
       if (best) out.push(best.c);
       if (V.aposentado) out.push(g('Aposentado', 'Aposentada'));
     }
+    if (auge() >= 3) { try { const pe = globalThis.PALCO && PALCO.estado(); const n = pe && Array.isArray(pe.degraus) ? pe.degraus[auge()] : pe && pe.nomeNivel; if (n) out.push(String(n).replace(/ \(fora de cena\)$/, '')); } catch (_) { /* sem palco */ } }
     if (empresas().length) out.push(g('Empresário', 'Empresária'));
     if (V.fama >= 50) out.push(g('Famoso', 'Famosa'));
     if (e.pessoas >= 75) out.push(filhos().length >= 3 ? g('Pai de família', 'Mãe de família') : g('Amigo de todo mundo', 'Amiga de todo mundo'));
@@ -521,9 +535,11 @@
     arco: ['Algumas pessoas entram na nossa vida e nunca mais saem. Que bom.'],
     crise: ['Mudou de rumo aos 40 e nunca se arrependeu (em voz alta).'],
     formou: ['Estudou muito e ainda achava que sabia pouco.'],
+    encruzilhada: ['Chegou na bifurcação e escolheu. Nunca ficou parado(a) no meio da estrada.', 'Teve coragem de escolher, e isso já é meia vida.'],
+    meta: ['Fazia lista de metas e, olha só, cumpria.'],
   };
   function gerarEpitafio(top, rnd) {
-    for (const m of top) if (EPITAFIOS[m.tipo]) return pickS(rnd, EPITAFIOS[m.tipo]).replace('avô/avó', g('avô', 'avó')).replace('eleito/a', g('eleito', 'eleita'));
+    for (const m of top) if (EPITAFIOS[m.tipo]) return pickS(rnd, EPITAFIOS[m.tipo]).replace('avô/avó', g('avô', 'avó')).replace('eleito/a', g('eleito', 'eleita')).replace('parado(a)', g('parado', 'parada'));
     if (V.karma >= 70) return 'Fez o bem sem olhar a quem. A vizinhança inteira sentiu falta.';
     if (V.karma <= 25) return 'Viveu do seu jeito. Nem todo mundo gostou do jeito.';
     return pickS(rnd, ['Viveu um dia de cada vez, e foram muitos dias.', 'Não foi perfeito, mas foi seu.', 'Passou por aqui e deixou o lugar um pouco mais barulhento.']);
@@ -581,6 +597,265 @@
   }
 
   // =====================================================================
+  //  METAS DA DÉCADA (E6)
+  //  Aos 20, 30, 40… abre a "Década em revista" e o jogador escolhe 1 de 3 metas
+  //  para os próximos 10 anos. d.meta = { id, nome, desc, icone, de, prazo, base, alvo }
+  //  d.metas = histórico [{ id, nome, de, prazo, res: 'ok'|'falhou', idade }]
+  //  d.decSnap = retrato do começo da década (para a revista)
+  // =====================================================================
+  const IMV_RES = () => (typeof IMOVEIS !== 'undefined' ? IMOVEIS.map((x) => x.id) : []);
+  const temCasa = () => V.bens.some((b) => b.tipo === 'imovel' && IMV_RES().includes(b.id));
+  const liquido = () => V.dinheiro + totalInvest();
+  const conjuge = () => V.pessoas.find((p) => p.vivo && p.tipo === 'conjuge');
+  const amigosFortes = () => V.pessoas.filter((p) => p.vivo && p.tipo === 'amigo' && p.rel >= 65).length;
+  const viciosAtivos = () => (V.pers && V.pers.vicios ? Object.keys(V.pers.vicios).filter((k) => V.pers.vicios[k]) : []);
+  const NOME_VICIO = { cigarro: 'o cigarro', bebida: 'a bebida', apostas: 'as apostas', celular: 'o vício em celular' };
+  const redondo = (x, m) => Math.max(m, Math.round(x / m) * m);
+  const salarioAno = () => (V.trab ? V.trab.salario : 0);
+  const META_PAZ = 7;   // pontos no eixo Paz por meta cumprida
+
+  // cada meta: pode() (oferecer?), base() (foto do começo), ok(b), pct(b) 0..1, final (só vale no prazo)
+  const METAS = [
+    { id: 'casa', icone: '🏠', nome: () => 'Ter a casa própria', desc: () => 'Comprar (ou financiar) um imóvel para morar — aba Bens',
+      pode: () => V.idade >= 20 && V.idade <= 65 && !temCasa(), base: () => ({}), ok: () => temCasa(), pct: () => liquido() / 140000 },
+    { id: 'juntar', icone: '💰', nome: (b) => `Juntar ${fmtCurto(b.alvo)}`, desc: (b) => `Ter ${fmt(b.alvo)} entre conta e investimentos — gaste menos, invista na aba Bens`,
+      pode: () => V.idade >= 20 && V.idade <= 70,
+      base: () => ({ alvo: redondo(Math.max(0, liquido()) + Math.max(20000, salarioAno() * 1.1), 5000) }),
+      ok: (b) => liquido() >= b.alvo, pct: (b) => liquido() / b.alvo },
+    { id: 'promocao', icone: '📈', nome: () => 'Subir na carreira', desc: (b) => `Ser promovido(a) ou trocar por um salário 30% maior que ${fmtCurto(b.sal)} — capriche e cuide da relação com a chefia`,
+      pode: () => !!(V.trab && !V.trab.publico && V.trab.nivel < topoDe(V.trab.id)),
+      base: () => ({ id: V.trab.id, nivel: V.trab.nivel, sal: V.trab.salario }),
+      ok: (b) => !!((V.exp && V.exp[b.id] && V.exp[b.id].nivel > b.nivel) || (V.trab && V.trab.salario >= b.sal * 1.3)),
+      pct: (b) => (V.trab ? Math.min(0.9, V.trab.salario / (b.sal * 1.3)) : 0) },
+    { id: 'concurso', icone: '🏛️', nome: () => 'Passar num concurso', desc: () => 'Tomar posse num cargo público — aba Carreira › Concursos',
+      pode: () => V.idade >= 18 && V.idade <= 50 && V.edu.form >= 2 && !(V.trab && V.trab.publico) && (!V.local || V.local.pais === 'BR'),
+      base: () => ({}), ok: () => !!(V.trab && V.trab.publico), pct: () => ((V.concurso && V.concurso.preparo) || 0) / 100 },
+    { id: 'formar', icone: '🎓', nome: () => 'Pegar o diploma', desc: () => 'Formar-se numa faculdade — aba Carreira › Estudos',
+      pode: () => !!V.edu.facul || (V.edu.form >= 2 && V.edu.cursos.length === 0 && V.idade <= 45),
+      base: () => ({ n: V.edu.cursos.length }), ok: (b) => V.edu.cursos.length > b.n,
+      pct: () => (V.edu.facul ? V.edu.facul.ano / Math.max(1, (cursoPorId(V.edu.facul.curso) || { anos: 4 }).anos) : 0) },
+    { id: 'casar', icone: '💍', nome: () => 'Subir ao altar', desc: () => 'Casar — namore e faça o pedido na aba Pessoas',
+      pode: () => V.idade >= 20 && V.idade <= 60 && !conjuge(), base: () => ({}), ok: () => !!conjuge(), pct: () => { const p = parceiro(); return p ? 0.4 + p.rel / 250 : 0; } },
+    { id: 'filho', icone: '👶', nome: () => 'Aumentar a família', desc: () => 'Ter um filho ou uma filha — toque no seu cônjuge na aba Pessoas',
+      pode: () => V.idade >= 20 && V.idade <= 44 && !!conjuge() && filhos().length < 4, base: () => ({ n: filhos().length }), ok: (b) => filhos().length > b.n, pct: () => 0 },
+    { id: 'viajar', icone: '✈️', nome: () => 'Conhecer 2 lugares novos', desc: () => 'Fazer 2 viagens — aba Fazer › Viajar',
+      pode: () => V.idade >= 20 && V.idade <= 78, base: () => ({ n: V.marcos.viagens || 0 }), ok: (b) => (V.marcos.viagens || 0) >= b.n + 2, pct: (b) => ((V.marcos.viagens || 0) - b.n) / 2 },
+    { id: 'vicio', icone: '🚭', nome: (b) => `Largar ${NOME_VICIO[b.v] || 'o vício'}`, desc: () => 'Tratar o vício e ficar limpo(a) — aba Fazer › Perfil',
+      pode: () => viciosAtivos().length > 0, base: () => ({ v: pick(viciosAtivos()) }), ok: (b) => !(V.pers && V.pers.vicios && V.pers.vicios[b.v]), pct: () => 0 },
+    { id: 'reatar', icone: '🫂', nome: (b) => `Reatar com ${b.mae ? 'sua mãe' : 'seu pai'}`, desc: (b) => `Levar a relação com ${b.nome} a 65% — converse e passe tempo junto na aba Pessoas`,
+      pode: () => pais().some((p) => p.rel < 45), base: () => { const p = pais().filter((x) => x.rel < 45).sort((a, b) => a.rel - b.rel)[0]; return { pid: p.id, nome: p.nome, mae: p.tipo === 'mae', r0: p.rel }; },
+      ok: (b) => { const p = V.pessoas.find((x) => x.id === b.pid); return !!(p && p.vivo && p.rel >= 65); },
+      pct: (b) => { const p = V.pessoas.find((x) => x.id === b.pid); return p ? (p.rel - b.r0) / Math.max(1, 65 - b.r0) : 0; },
+      perdida: (b) => { const p = V.pessoas.find((x) => x.id === b.pid); return !p || !p.vivo; } },
+    { id: 'amigos', icone: '🤝', nome: () => 'Dois amigos de verdade', desc: () => 'Ter 2 amizades com relação 65%+ — aba Pessoas',
+      pode: () => V.idade >= 20 && amigosFortes() < 2, base: () => ({}), ok: () => amigosFortes() >= 2, pct: () => amigosFortes() / 2 },
+    { id: 'saude', icone: '🏃', nome: (b) => `Chegar aos ${b.prazo + 1} com saúde de ferro`, desc: () => 'Estar com saúde 70+ no fim da década — academia, médico e boas noites de sono',
+      pode: () => V.idade >= 30, base: () => ({ prazo: V.idade + 9 }), final: true, ok: () => V.st.saude >= 70, pct: () => V.st.saude / 70 },
+    { id: 'netos', icone: '👵', nome: () => `Conhecer o primeiro neto`, desc: () => 'Ver um neto ou neta nascer — ajude seus filhos a se firmarem',
+      pode: () => V.idade >= 45 && netos().length === 0 && V.pessoas.some((p) => p.vivo && p.tipo === 'filho' && p.idade >= 22), base: () => ({}), ok: () => netos().length > 0, pct: () => 0 },
+    { id: 'negocio', icone: '🏪', nome: () => 'Abrir o próprio negócio', desc: () => 'Ser dono(a) de uma empresa — aba Carreira › Negócios',
+      pode: () => V.idade >= 22 && V.idade <= 62 && !empresas().length, base: () => ({}), ok: () => empresas().length > 0, pct: () => liquido() / 60000 },
+    { id: 'bondade', icone: '😇', nome: () => 'Ser lembrado(a) como gente boa', desc: () => 'Chegar a karma 70 — ajude, doe, seja voluntário(a)',
+      pode: () => V.karma < 62, base: () => ({ k0: V.karma }), ok: () => V.karma >= 70, pct: (b) => (V.karma - b.k0) / Math.max(1, 70 - b.k0) },
+    { id: 'idioma', icone: '🗣️', nome: () => 'Falar outra língua', desc: () => 'Chegar a 60% num idioma — aba Fazer › Curso de idioma',
+      pode: () => V.idade >= 18 && V.idade <= 65 && idiomasFluentes() === 0, base: () => ({}), ok: () => idiomasFluentes() > 0,
+      pct: () => (V.local && V.local.idiomas ? Math.max(0, ...Object.values(V.local.idiomas)) / 60 : 0) },
+    { id: 'sonho', icone: '✨', nome: (b) => `Dar um passo no sonho: ${b.marco}`, desc: (b) => `Cumprir o próximo marco de "${b.sonho}"`,
+      pode: () => { const s = sonhoPorId(D().sonho), m = s && proximoMarco(s); if (!m) return false; let x = 0; try { x = m.prog ? +m.prog() || 0 : 0; } catch (_) { x = 0; } return x >= 0.4; },
+      base: () => { const s = sonhoPorId(D().sonho), m = proximoMarco(s); return { sonho: s.nome, mid: m.id, marco: m.nome.charAt(0).toLowerCase() + m.nome.slice(1) }; },
+      ok: (b) => D().marcos[b.mid] !== undefined, pct: () => 0 },
+  ];
+  const metaPorId = (id) => METAS.find((m) => m.id === id);
+
+  function snapDecada() {
+    const vivosIds = V.pessoas.filter((p) => p.vivo && p.tipo !== 'pet').map((p) => p.id);
+    return { idade: V.idade, pat: patrimonio(), seq: V.seq || 0, vivos: vivosIds, par: V.pessoas.filter((p) => p.vivo && (p.tipo === 'parceiro' || p.tipo === 'conjuge')).map((p) => p.id) };
+  }
+  const rotuloDe = (p) => { try { return rotulo(p); } catch (_) { return p.tipo; } };
+
+  function revistaDecada() {
+    const d = D(), sn = d.decSnap, de = Math.max(0, V.idade - 10), ate = V.idade - 1;
+    const importa = (p) => ['conjuge', 'parceiro', 'filho', 'neto', 'amigo', 'irmao', 'mae', 'pai'].includes(p.tipo) || p.papel;
+    let ganhou = [], perdeu = [];
+    if (sn) {
+      ganhou = V.pessoas.filter((p) => p.id > sn.seq && p.vivo && importa(p) && (p.tipo !== 'amigo' || p.rel >= 50)).map((p) => `${p.nome} (${rotuloDe(p).toLowerCase()})`);
+      perdeu = V.pessoas.filter((p) => sn.vivos.includes(p.id) && (!p.vivo || (sn.par.includes(p.id) && p.tipo === 'ex')) && importa(p))
+        .map((p) => `${p.nome} (${!p.vivo ? 'faleceu' : 'separação'})`);
+    }
+    const triste = /^(luto|preso|falencia|divorcio|demissao|cancelado|decadencia)/;
+    const melhor = d.momentos.filter((m) => m.idade >= de && m.idade <= ate && !triste.test(m.tipo || '')).reduce((a, m) => (!a || m.peso >= a.peso ? m : a), null);
+    return { de, ate, dinheiro: { antes: sn ? sn.pat : null, depois: patrimonio() }, pessoas: { ganhou: ganhou.slice(0, 6), perdeu: perdeu.slice(0, 6) }, melhor: melhor ? { ...melhor } : null };
+  }
+
+  function nomeMeta(m) { const x = metaPorId(m.id); try { return x.nome(m.base); } catch (_) { return m.nome || m.id; } }
+
+  // checa a meta atual; devolve 'ok' | 'falhou' | null
+  function checarMeta(fimDoPrazo) {
+    const d = D(), m = d && d.meta;
+    if (!m) return null;
+    const x = metaPorId(m.id);
+    if (!x) { d.meta = null; return null; }
+    let ok = false;
+    const vence = V.idade > m.prazo || fimDoPrazo;
+    try { ok = (!x.final || V.idade >= m.prazo) && x.ok(m.base); } catch (_) { ok = false; }
+    if (ok) {
+      d.metas.push({ id: m.id, nome: m.nome, de: m.de, prazo: m.prazo, res: 'ok', idade: V.idade });
+      d.meta = null;
+      d.metaPaz = (d.metaPaz || 0) + META_PAZ;
+      registrar({ icone: m.icone, texto: `Cumpriu a meta da década: ${m.nome.charAt(0).toLowerCase() + m.nome.slice(1)}.`, peso: 3, tipo: 'meta' });
+      mod({ feliz: 6 });
+      if (!V.morto) abrirModal({ titulo: `${m.icone} Meta cumprida!`, texto: `${m.nome}. ${pick(['Promessa de ano-novo que vira realidade é raridade. Parabéns!', 'Dez anos de prazo e você nem precisou de todos.', 'Pode riscar da lista com caneta grossa.'])}`,
+        classe: 'momento', momento: { peso: 3 }, opcoes: [{ t: 'Próxima! 💪' }] });
+      return 'ok';
+    }
+    let perdida = false;
+    try { perdida = !!(x.perdida && x.perdida(m.base)); } catch (_) { perdida = false; }
+    if (vence || perdida) {
+      d.metas.push({ id: m.id, nome: m.nome, de: m.de, prazo: m.prazo, res: 'falhou', idade: V.idade });
+      d.meta = null;
+      add(`📅 A meta "${m.nome}" ficou pelo caminho${perdida ? ' — não deu tempo' : ''}.`, 'bad');
+      return 'falhou';
+    }
+    return null;
+  }
+
+  function sortearMetas() {
+    const ok = METAS.filter((x) => { try { return x.pode(); } catch (_) { return false; } });
+    const out = [];
+    while (out.length < 3 && ok.length) out.push(ok.splice(Math.floor(Math.random() * ok.length), 1)[0]);
+    return out;
+  }
+
+  function abrirDecada() {
+    const d = D();
+    checarMeta(true);   // a meta anterior vence agora
+    const rev = revistaDecada();
+    d.decSnap = snapDecada();
+    const lista = sortearMetas();
+    const ofertas = lista.map((x) => { const base = x.base(); const prazo = V.idade + 9; if (x.id === 'saude') base.prazo = prazo; return { x, base, prazo, nome: x.nome(base), desc: x.desc(base) }; });
+    const din = rev.dinheiro.antes === null ? `Patrimônio hoje: ${fmtCurto(rev.dinheiro.depois)}.` : `Patrimônio: de ${fmtCurto(rev.dinheiro.antes)} para ${fmtCurto(rev.dinheiro.depois)}.`;
+    const pes = [rev.pessoas.ganhou.length ? `Chegaram: ${rev.pessoas.ganhou.join(', ')}.` : '', rev.pessoas.perdeu.length ? `Partiram: ${rev.pessoas.perdeu.join(', ')}.` : ''].filter(Boolean).join(' ');
+    const texto = `Dos ${rev.de} aos ${rev.ate}. ${din} ${pes}${rev.melhor ? ` Melhor momento: ${rev.melhor.texto}` : ''} Qual vai ser a meta até os ${V.idade + 9}?`;
+    d.pausar = true;
+    fila.push({ titulo: `📅 Década em revista · ${rev.de}–${rev.ate}`, classe: 'decada', revista: rev, texto,
+      metas: ofertas.map((o) => ({ id: o.x.id, icone: o.x.icone, nome: o.nome, desc: o.desc, prazo: o.prazo })),
+      opcoes: [
+        ...ofertas.map((o) => ({ t: `${o.x.icone} ${o.nome}`, icone: o.x.icone, desc: `${o.desc} · até os ${o.prazo}`, f: () => {
+          d.meta = { id: o.x.id, nome: o.nome, desc: o.desc, icone: o.x.icone, de: V.idade, prazo: o.prazo, base: o.base, ops: [V.idade + R(2, 4), V.idade + R(5, 8)] };
+          checarMeta();
+          return d.meta ? `${o.x.icone} Meta da década: ${o.nome} (até os ${o.prazo}).` : '';
+        } })),
+        { t: 'Sem meta: deixa a vida me levar', icone: '🍃', desc: 'Nenhum compromisso para a próxima década', f: () => 'Você decidiu viver a próxima década sem plano. Zeca Pagodinho aprovaria.' },
+      ] });
+  }
+
+  // ---------- oportunidades da meta: a vida oferece um atalho (com custo) algumas vezes na década.
+  // Entram só em anos sem outra decisão (ver init: embrulha anoEventos).
+  const pessoaId = (id) => V.pessoas.find((p) => p.id === id);
+  const OPORT = {
+    casa: () => { const k = IMOVEIS[0]; return { texto: `Um(a) corretor(a) insistente achou ${k.nome.toLowerCase()} por ${fmt(k.preco)}, aceitando 20% de entrada e 20 anos de parcelas.`,
+      sim: { t: '🔑 Financiar', f: () => (globalThis.finAPI ? finAPI.financiar(`imovel:${k.id}`, 0.2, 20) : 'O banco estava fechado.') } }; },
+    promocao: () => (V.trab && !V.trab.publico ? { texto: `Abriu uma vaga interna acima da sua. ${V.trab.chefe ? V.trab.chefe.nome : 'A chefia'} perguntou quem topa liderar o projeto mais enrolado da empresa.`,
+      sim: { t: '🙋 Pegar o projeto', f: () => { if (!V.trab) return ''; V.trab.desemp = clamp(V.trab.desemp + R(10, 16)); if (V.trab.chefe) V.trab.chefe.rel = clamp(V.trab.chefe.rel + R(5, 10)); mod({ feliz: -3, saude: -1 }); return 'Você virou noites, mas o projeto saiu. Todo mundo na diretoria agora sabe o seu nome.'; } } } : null),
+    concurso: () => {
+      const c = CONCURSOS.filter((x) => !reqConcurso(x).length).sort((a, b) => a.dif - b.dif)[0];
+      if (!c) return null;
+      return { texto: `Saiu o edital de ${c.nome}, com prova em três meses. Inscrição de ${fmt(c.taxa)}.`,
+        sim: { t: '📚 Estudar e prestar', f: () => { if (V.dinheiro < c.taxa) return 'Faltou dinheiro para a inscrição.'; din(-c.taxa); V.concurso.preparo = clamp(V.concurso.preparo + R(15, 25)); V.concurso.estudou = V.idade; mod({ feliz: -2 });
+          if (P(chanceConcurso(c))) return tomarPosse(c); return `❌ Não foi dessa vez em ${c.nome}, mas o estudo ficou.`; } } };
+    },
+    formar: () => {
+      if (V.edu.facul) return null;
+      const c = CURSOS.filter((x) => V.st.intel >= x.dif - 15).sort((a, b) => b.dif - a.dif)[0] || CURSOS.find((x) => x.id === 'ped');
+      return { texto: `Um programa de bolsas abriu vagas em ${c.nome} para quem tem ensino médio. Aula à noite, prova no sábado.`,
+        sim: { t: '✏️ Fazer a prova', f: () => { if (V.edu.facul) return ''; if (P(clamp(((V.st.intel - c.dif) / 50 + 0.55) * 100, 15, 90) / 100)) { V.edu.facul = { curso: c.id, ano: 0, custo: 0 }; mod({ feliz: 8 }); return `🎉 Bolsa conquistada em ${c.nome}!`; } return 'Você não passou, mas descobriu que ainda lembra a fórmula de Bhaskara.'; } } };
+    },
+    casar: () => {
+      const p = parceiro();
+      if (p && p.tipo === 'parceiro') return { texto: `Você e ${p.nome} estavam vendo vídeo de pedido de casamento no sofá e ${p.sexo === 'F' ? 'ela' : 'ele'} disse: "Que lindo, né?" Foi uma indireta. Bem direta.`,
+        sim: { t: '💍 Fazer o pedido', f: () => { if (!p.vivo || p.tipo !== 'parceiro') return ''; if (p.rel > 40 && P(0.5 + p.rel / 200)) return casar(p); p.rel = clamp(p.rel - 10); return `${p.nome} pediu um tempo para pensar. A aliança voltou para a gaveta.`; } } };
+      if (p) return null;
+      return { texto: 'Um casal de amigos jura que tem a pessoa perfeita para te apresentar. "Confia!"',
+        sim: { t: '🍷 Topar o encontro', f: () => { if (parceiro()) return ''; if (!P(0.65)) return 'O encontro foi educado e só. Pelo menos a sobremesa estava boa.'; const q = novaPessoa('parceiro', { sexo: V.sexo === 'M' ? 'F' : 'M', idadeBase: V.idade, rel: R(58, 72) }); mod({ feliz: 6 }); return `Deu liga! Você começou a namorar ${q.nome}.`; } } };
+    },
+    filho: () => { const c = conjuge(); return c ? { texto: `${c.nome} apareceu com um macacãozinho de bebê "só para ver como fica".`, sim: { t: '👶 Tentar um filho', f: () => terFilho(c) } } : null; },
+    viajar: () => ({ texto: 'Passagem em promoção relâmpago: ida e volta pelo preço de uma pizza família (quase).',
+      sim: { t: '🧳 Comprar e ir', f: () => { const x = R(25, 45) * 100; if (V.dinheiro < x) return 'O cartão recusou. A promoção acabou.'; din(-x); V.marcos.viagens = (V.marcos.viagens || 0) + 1; mod({ feliz: R(6, 12) }); return `✈️ Você foi para ${pick(['Jericoacoara', 'Ouro Preto', 'Santiago', 'Foz do Iguaçu', 'Lisboa', 'Cartagena', 'Paraty'])} por ${fmt(x)} e voltou com um ímã de geladeira.`; } } }),
+    vicio: (b) => (V.pers && V.pers.vicios && V.pers.vicios[b.v] ? { texto: 'Um grupo de apoio começou a se reunir no salão do bairro, toda quinta, com café e bolo de fubá.',
+      sim: { t: '🤝 Ir às reuniões', f: () => { const pv = globalThis.__pers; if (!pv || !pv.tratarVicio) return ''; const r = pv.tratarVicio(b.v, false); if (V.pers.vicios[b.v] && P(0.35)) { V.pers.vicios[b.v] = 0; V.pers.remissao[b.v] = true; mod({ feliz: 6 }); return '✅ Com o grupo, deu certo: você largou! Fique de olho nas recaídas.'; } return r; } } } : null),
+    reatar: (b) => { const p = pessoaId(b.pid); return p && p.vivo ? { texto: `Aniversário de ${p.nome}. Ninguém espera que você apareça.`,
+      sim: { t: '🎂 Aparecer com bolo', f: () => { p.rel = clamp(p.rel + R(14, 24)); mod({ feliz: 3 }); return `${p.nome} abriu a porta, olhou o bolo, olhou você e disse "entra". Já é um começo.`; } } } : null; },
+    amigos: () => ({ texto: `Abriu uma turma de ${pick(['futebol de quinta', 'coral do bairro', 'corrida no parque', 'jogos de tabuleiro'])} perto de casa.`,
+      sim: { t: '🙌 Entrar na turma', f: () => { if (!P(0.7)) { mod({ feliz: 2 }); return 'Você foi a três encontros, riu bastante, mas ninguém virou amigo(a) de verdade ainda.'; } const q = novaPessoa('amigo', { idadeBase: V.idade, rel: R(70, 82) }); mod({ feliz: 4 }); return `Você fez amizade com ${q.nome} logo no primeiro dia.`; } } }),
+    saude: () => ({ texto: 'Uma corrida de rua de 5 km vai passar na frente da sua casa. Inscrição com camiseta e medalha.',
+      sim: { t: '👟 Treinar e correr', f: () => { mod({ saude: R(5, 9), feliz: 3 }); return 'Você completou a prova. Mancando, mas completou. A medalha mora na sala agora.'; } } }),
+    negocio: () => {
+      const n = NEGOCIOS.filter((x) => x.abertura <= V.dinheiro).sort((a, b) => b.abertura - a.abertura)[0];
+      return n ? { texto: `Um ponto comercial ótimo ficou vago perto de casa. Daria um(a) ${n.nome.toLowerCase()} e tanto.`,
+        sim: { t: `${n.icone} Abrir ${n.nome}`, f: () => { abrirNegocio(n.id); return ''; } } } : null;
+    },
+    bondade: () => ({ texto: 'A creche do bairro está pedindo ajuda para reformar o parquinho.',
+      sim: { t: '🛠️ Ajudar no mutirão', f: () => { karma(R(5, 8)); din(-Math.min(Math.max(0, V.dinheiro), 500)); mod({ feliz: 4 }); return 'Você passou o sábado pintando balanço. As crianças te chamaram de tio(a) do parquinho.'; } } }),
+    idioma: () => ({ texto: 'Um aplicativo de idiomas ofereceu um ano de aulas com professor nativo pela metade do preço.',
+      sim: { t: '🗣️ Assinar', f: () => { const k = Object.keys(V.local.idiomas).sort((a, b) => V.local.idiomas[b] - V.local.idiomas[a])[0] || 'en'; din(-1500); V.local.idiomas[k] = clamp(V.local.idiomas[k] + R(18, 28)); return `Você estudou todo dia. O ${({ en: 'inglês', es: 'espanhol', de: 'alemão', ja: 'japonês', fr: 'francês' })[k] || 'idioma'} deu um salto.`; } } }),
+  };
+  function oportunidadeMeta() {
+    const d = D(), m = d && d.meta;
+    if (!m || !Array.isArray(m.ops) || !m.ops.length || m.ops[0] > V.idade || V.idade > m.prazo) return false;
+    m.ops.shift();
+    const f = OPORT[m.id];
+    let o = null;
+    try { o = f ? f(m.base) : null; } catch (e) { console.error('destino.oportunidade', m.id, e); o = null; }
+    if (!o) return false;
+    fila.push({ titulo: `${m.icone} Chance para a meta`, classe: 'meta', texto: `${o.texto} (Meta da década: ${m.nome}.)`,
+      opcoes: [o.sim, { t: 'Agora não', f: () => pick(['Fica para a próxima. A meta não foge (o prazo, sim).', 'Você deixou passar. Talvez apareça outra chance.']) }] });
+    return true;
+  }
+
+  function metaAtual() {
+    const d = D(), m = d && d.meta;
+    if (!m) return null;
+    const x = metaPorId(m.id);
+    let pct = 0;
+    try { pct = x.ok(m.base) && !x.final ? 1 : Math.max(0, Math.min(0.99, +x.pct(m.base) || 0)); } catch (_) { pct = 0; }
+    return { id: m.id, icone: m.icone, nome: m.nome, desc: m.desc, prazo: m.prazo, de: m.de, anosRestantes: Math.max(0, m.prazo - V.idade), pct: Math.round(pct * 100) };
+  }
+
+  // =====================================================================
+  //  RITMO (E10): anos calmos para o diário agrupar
+  //  Ano calmo = nenhuma decisão, nenhuma linha boa/ruim/grande e no máximo 1 fato miúdo
+  //  (além da rotina: idade, salário, contas, 'dim'). O front agrupa e pode esconder o fato miúdo.
+  // =====================================================================
+  const ROTINA = /em apostas este ano|^💸 Contas do ano|^💼 Salário do ano|^🏖️ Aposentadoria:/;
+  function anoCalmo(idade, entrada) {
+    const e = entrada || (V && V.log.find((x) => x.idade === idade));
+    if (!e || e.idade < 4) return false;
+    if (V && V.ritmo && V.ritmo.dec && V.ritmo.dec.includes(e.idade)) return false;
+    let miudas = 0;
+    for (const l of e.linhas) {
+      if (l.k === 'idade' || l.k === 'money' || l.k === 'dim' || ROTINA.test(l.t)) continue;
+      if (l.k || / · /.test(l.t) || ++miudas > 1) return false;   // good/bad/big, resultado de modal ou 2+ fatos = não é calmo
+    }
+    return true;
+  }
+  // trechos de 2+ anos calmos seguidos na mesma cidade: [{ de, ate, cidade, texto }]
+  function trechosCalmos() {
+    if (!V) return [];
+    const out = [];
+    let cur = null;
+    for (const e of V.log) {
+      const c = anoCalmo(e.idade, e), cid = e.cidade || null;
+      if (c && cur && cur.ate === e.idade - 1 && cur.cidade === cid) { cur.ate = e.idade; continue; }
+      if (cur && cur.ate > cur.de) out.push(cur);
+      cur = c ? { de: e.idade, ate: e.idade, cidade: cid } : null;
+    }
+    if (cur && cur.ate > cur.de) out.push(cur);
+    out.forEach((t) => (t.texto = `${t.de}–${t.ate} · anos tranquilos${t.cidade ? ` em ${t.cidade}` : ''}`));
+    return out;
+  }
+  globalThis.RITMO = { anoCalmo, trechos: trechosCalmos };
+
+  // =====================================================================
   //  API PÚBLICA
   // =====================================================================
   function sonhoAtual() {
@@ -594,7 +869,8 @@
 
   globalThis.DESTINO = {
     sonhoAtual,
-    metaDecada: () => null,   // E6 (próxima rodada)
+    metaDecada: metaAtual,
+    metas: () => (D() ? (D().metas || []).map((m) => ({ ...m })) : []),
     momentos: () => (D() ? D().momentos.map((m) => ({ ...m })) : []),
     retrospectiva,
     pedirPausa() { const d = D(); if (!d || !d.pausar) return false; d.pausar = false; return true; },
@@ -614,6 +890,12 @@
         try { if (V && !V.morto && V.destino) verificar(); } catch (e) { console.error('destino', e); }
         return origRender.apply(this, arguments);
       };
+      // oportunidade da meta só entra em ano sem outra decisão (o anoEventos do app limita o resto)
+      const origEventos = anoEventos;
+      anoEventos = function () {
+        try { if (V && V.destino && V.idade >= 20 && !(V.soc && V.soc.preso) && !fila.some((m) => (m.opcoes || []).filter((o) => !o.off).length >= 2)) oportunidadeMeta(); } catch (e) { console.error('destino.meta', e); }
+        return origEventos.apply(this, arguments);
+      };
     },
     migrar: migrarDestino,
     nascer() { V.destino = novoDestino(0); },
@@ -629,7 +911,12 @@
       const d = D();
       if (!d) return;
       d.felizSoma += V.st.feliz; d.felizN++;
-      if (V.idade > 0 && V.idade % 10 === 0 && Math.floor(V.idade / 10) !== d.decada) { d.decada = Math.floor(V.idade / 10); d.pausar = true; }
+      if (V.idade > 0 && V.idade % 10 === 0 && Math.floor(V.idade / 10) !== d.decada) {
+        d.decada = Math.floor(V.idade / 10); d.pausar = true;
+        if (V.idade === 10) d.decSnap = snapDecada();
+        else if (V.idade >= 20 && V.idade <= 90 && !(V.soc && V.soc.preso)) abrirDecada();
+        else checarMeta();
+      } else checarMeta();
       if (V.idade >= 40 && V.idade <= 45 && !d.crise) { criseDos40(); return; }
       if (!d.sonho && d.prox !== null && V.idade >= d.prox && V.idade >= 12) oferecer();
     },

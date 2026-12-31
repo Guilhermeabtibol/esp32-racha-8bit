@@ -665,3 +665,28 @@ const CONQUISTAS = [
   { id: 'dividendos', icone: '💵', nome: 'Chuva de dividendos', desc: 'Receber R$ 100 mil de dividendos em um ano', teste: (v) => (v.marcos.maxDiv || 0) >= 100000 },
   { id: 'queridinho', icone: '🤝', nome: 'Braço direito', desc: 'Chegar a 90 de afinidade com o chefe', teste: (v) => v.trab && v.trab.chefe && v.trab.chefe.rel >= 90 },
 ];
+
+// =====================================================================
+//  Fase 2 · topos novos (lógica em modulos/palco.js)
+// =====================================================================
+// Carreira militar: sobe por tempo (5 anos por posto) até coronel; as estrelas de general
+// exigem a Comissão de Promoções (mérito). merito = índice do 1º posto de general.
+// reserva = idade da passagem compulsória para a reserva.
+CONCURSOS.push(
+  { id: 'cadete', nome: 'Escola de Cadetes (oficial do Exército)', icone: '🎖️', form: 2, idade: 17, dif: 52, taxa: 100, saude: 60, merito: 6, reserva: 66,
+    cargos: [['Cadete', 24000], ['Tenente', 95000], ['Capitão', 125000], ['Major', 160000], ['Tenente-coronel', 195000], ['Coronel', 230000],
+      ['General de Brigada', 290000], ['General de Divisão', 330000], ['General de Exército', 370000]] },
+  // Supremo: não tem prova. Só por indicação da Presidência para desembargadores (veja palco.js).
+  { id: 'stf', nome: 'Supremo Tribunal (por indicação)', icone: '🏛️', form: 3, curso: 'dir', idade: 35, dif: 999, taxa: 0, indicacao: true,
+    cargos: [['Ministro do Supremo', 560000], ['Presidente do Supremo', 610000]] },
+);
+
+// Startup de tecnologia (NEGOCIOS 'startup'): rodadas de investimento até o unicórnio.
+// gate: tração mínima (0–100) para o fundo aparecer. aporte em R$; pct: fatia vendida.
+const RODADAS_STARTUP = [
+  { id: 'anjo',   nome: 'Investimento-anjo', icone: '😇', gate: 52, aporte: [300000, 900000], pct: [0.10, 0.20], fundos: ['Anjos do Cerrado', 'uma investidora-anjo que fez fortuna vendendo pamonha congelada'] },
+  { id: 'seriea', nome: 'Série A',           icone: '🅰️', gate: 66, aporte: [5e6, 15e6],     pct: [0.18, 0.25], fundos: ['Capivara Ventures', 'Fundo Jabuticaba'] },
+  { id: 'serieb', nome: 'Série B',           icone: '🅱️', gate: 78, aporte: [40e6, 120e6],   pct: [0.15, 0.22], fundos: ['Ipê Capital Global', 'Tucano Growth'] },
+  { id: 'seriec', nome: 'Série C',           icone: '🚀', gate: 88, aporte: [250e6, 600e6],  pct: [0.12, 0.18], fundos: ['Megafundo Horizonte', 'o fundo soberano de um país que você nem sabia que existia'] },
+];
+const UNICORNIO = 5e9;   // ~US$ 1 bilhão de valuation

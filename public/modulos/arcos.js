@@ -439,7 +439,8 @@
     if (devidos.length) { A.ultCap = V.idade; jogarCapitulo(devidos[0]); return; }
     // começar um arco novo
     if (A.ativos.length >= MAX_ATIVOS) return;
-    const cands = DEFS.filter((d) => !A.iniciados.includes(d.id) && d.pode()).sort(() => Math.random() - 0.5);
+    const cands = DEFS.filter((d) => !A.iniciados.includes(d.id) && d.pode());
+    for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }   // Fisher-Yates
     for (const d of cands) {
       if (!P(d.p)) continue;
       const a = { id: d.id, cap: 1, prox: 0, pessoaId: null, dados: {}, desde: V.idade };
@@ -471,21 +472,7 @@
       // o personagem aparece com o papel dele na aba Pessoas
       const origRotulo = rotulo;
       rotulo = function (p) { return p && Array.isArray(p.papel) ? p.papel[p.sexo === 'F' ? 1 : 0] : origRotulo(p); };
-      // ano com capítulo: no máximo 1 evento comum e sem "ano calmo" (o capítulo tem prioridade)
-      const origEventos = anoEventos;
-      anoEventos = function () {
-        if (!V.arcos || V.arcos.ultCap !== V.idade) return origEventos();
-        const cands = EVENTOS.filter((e) => V.idade >= e.min && V.idade <= e.max && (!e.once || !V.feitos.includes(e.id)) && (!e.cond || e.cond(V)));
-        cands.sort(() => Math.random() - 0.5);
-        for (const e of cands) {
-          if (!P(e.p)) continue;
-          if (e.once) V.feitos.push(e.id);
-          const r = e.run(V);
-          if (typeof r === 'string') add(r);
-          else if (r) fila.push(r);
-          break;
-        }
-      };
+      // (o limite de eventos em ano com capítulo agora é do anoEventos do app.js: vale para qualquer decisão de módulo)
     },
     migrar: migrarArcos,
     nascer() { V.arcos = novoEstado(); },

@@ -137,7 +137,7 @@ const anoAtual = () => V.anoNasc + V.idade;
 
 function add(texto, tipo = '') {
   let e = V.log[V.log.length - 1];
-  if (!e || e.idade !== V.idade) { e = { idade: V.idade, ano: anoAtual(), linhas: [] }; V.log.push(e); }
+  if (!e || e.idade !== V.idade) { e = { idade: V.idade, ano: anoAtual(), cidade: V.cidade, linhas: [] }; V.log.push(e); }   // cidade: para agrupar anos calmos
   e.linhas.push({ t: texto, k: tipo });
   if (V.log.length > 130) V.log.shift();
 }
@@ -423,12 +423,25 @@ function morrer(causa) {
   return true;
 }
 
+// E10 (ritmo): ano que já tem decisão de um módulo (capítulo, encruzilhada, meta…) recebe no máximo 1 evento;
+// ano sem decisão dá preferência a eventos com escolha; depois de 3 anos seguidos de decisão vem um respiro.
+// embaralhamento Fisher-Yates (determinístico com o Math.random semeado da Vida do Dia)
+function embaralharLista(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const temEscolha = (m) => !!m && (m.opcoes || []).filter((o) => !o.off).length >= 2;
+const eventoComEscolha = (e) => (e.__esc !== undefined ? e.__esc : (e.__esc = /opcoes\s*:/.test(String(e.run))));
 function anoEventos() {
+  if (!V.ritmo || !Array.isArray(V.ritmo.dec)) V.ritmo = { dec: [] };
+  const decidiu = fila.some(temEscolha);
+  const seguidos = [1, 2, 3].filter((k) => V.ritmo.dec.includes(V.idade - k)).length;
+  const respiro = !decidiu && V.idade >= 18 && (seguidos === 3 ? P(0.85) : seguidos === 2 && V.ritmo.dec.includes(V.idade - 1) ? P(0.3) : false);
   const cands = EVENTOS.filter((e) => V.idade >= e.min && V.idade <= e.max && (!e.once || !V.feitos.includes(e.id)) && (!e.cond || e.cond(V)));
-  cands.sort(() => Math.random() - 0.5);
+  embaralharLista(cands);
+  if (!decidiu && !respiro) cands.sort((a, b) => eventoComEscolha(b) - eventoComEscolha(a));
+  const max = decidiu ? 1 : 2;
   let n = 0;
   for (const e of cands) {
-    if (n >= 2) break;
+    if (n >= max) break;
+    if ((decidiu || respiro) && eventoComEscolha(e)) continue;
     if (!P(e.p)) continue;
     n++;
     if (e.once) V.feitos.push(e.id);
@@ -436,7 +449,8 @@ function anoEventos() {
     if (typeof r === 'string') add(r);
     else if (r) fila.push(r);
   }
-  if (!n && V.idade > 3 && P(0.5)) add(pick(ANO_CALMO), 'dim');
+  if (fila.some(temEscolha)) { V.ritmo.dec.push(V.idade); V.ritmo.dec = V.ritmo.dec.slice(-12); }
+  else if (!n && V.idade > 3 && P(0.2)) add(pick(ANO_CALMO), 'dim');
 }
 
 // =====================================================================

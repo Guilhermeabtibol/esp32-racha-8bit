@@ -8,6 +8,7 @@
 //  O auto-play antigo (▶ / 1x·2x·4x) não existe mais no HTML; o estado
 //  AUTO de app.js é reaproveitado só para o render() parar este timer
 //  ao trocar de aba.
+//  E10 · também comprime anos calmos seguidos do diário numa linha só.
 // =====================================================================
 'use strict';
 (function () {
@@ -76,15 +77,59 @@
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) parar(); });
 
+  // ---------- E10 · ritmo: anos calmos seguidos viram uma linha no diário
+  // "28–31 · anos tranquilos em Curitiba" (toque para abrir os anos).
+  // Calmo = RITMO.anoCalmo(idade) (BACK 1), ou idade em V.calmos, ou ano sem
+  // nenhuma linha no diário. O ano mais recente nunca é comprimido.
+  // Pós-processa o #log que telaVida() (app.js) desenhou: não mexe no V.log.
+  function anoCalmo(e, el) {
+    if (!e || e.idade === 0) return false;
+    if (el.classList.contains('vazio')) return true;
+    const R = globalThis.RITMO;
+    if (R && typeof R.anoCalmo === 'function') { try { if (R.anoCalmo(e.idade, e)) return true; } catch (_) { /* back com erro: ignora */ } }
+    return !!(V && Array.isArray(V.calmos) && V.calmos.includes(e.idade));
+  }
+  function comprimirDiario() {
+    const log = document.getElementById('log');
+    if (!log || log.dataset.ritmo || !V || !Array.isArray(V.log)) return;
+    log.dataset.ritmo = '1';
+    const els = Array.from(log.children).filter((el) => el.classList.contains('ano'));
+    if (els.length !== V.log.length) return;          // HTML diferente do esperado: não arrisca
+    const cidadeDe = (e) => e.cidade || V.cidade || '';
+    const grupos = [];
+    let g = null;
+    for (let i = 0; i < els.length - 1; i++) {         // o último (ano atual) fica de fora
+      const e = V.log[i];
+      const ok = anoCalmo(e, els[i]);
+      const seguido = g && e.idade > g.ate && cidadeDe(e) === g.cidade;   // anos sem entrada no log também são calmos
+      if (ok && seguido) { g.ate = e.idade; g.anoAte = e.ano; g.els.push(els[i]); continue; }
+      if (g && g.els.length >= 2) grupos.push(g);
+      g = ok ? { de: e.idade, ate: e.idade, anoDe: e.ano, anoAte: e.ano, cidade: cidadeDe(e), els: [els[i]] } : null;
+    }
+    if (g && g.els.length >= 2) grupos.push(g);
+    for (const x of grupos) {
+      const d = document.createElement('details');
+      d.className = 'ano calmo';
+      d.innerHTML = `<summary class="ano-h"><b><i aria-hidden="true">🍃</i>${x.de}–${x.ate}</b><em>anos tranquilos${x.cidade ? ` em ${esc(x.cidade)}` : ''}</em><span>${x.anoDe}–${x.anoAte}</span></summary>`;
+      x.els[0].before(d);
+      for (const el of x.els) d.appendChild(el);
+    }
+    if (grupos.length) log.scrollTop = log.scrollHeight;
+  }
+
   MODULOS.push({
     id: 'tempo',
     init() {
       const b = document.getElementById('pularBtn');
       if (b) b.onclick = () => (ligado ? parar() : ligar());
       desenhar();
+      // "Ver o diário desta vida" (tela de morte) desenha telaVida() sem passar pelo ligar()
+      const view = document.getElementById('view');
+      if (view && 'MutationObserver' in window) new MutationObserver(comprimirDiario).observe(view, { childList: true });
     },
     // chamado a cada render(): mantém o botão em dia se app.js parou o AUTO
     ligar() {
+      if (tab === 'vida') comprimirDiario();
       const a = auto();
       if (ligado && ((a && !a.on) || !podeAndar())) return parar();
       desenhar();
@@ -92,5 +137,5 @@
   });
 
   // usado pelos testes automatizados
-  globalThis.__tempo = { ligar, parar, passo, get ligado() { return ligado; }, PASSO_MS };
+  globalThis.__tempo = { ligar, parar, passo, comprimirDiario, get ligado() { return ligado; }, PASSO_MS };
 })();

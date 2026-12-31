@@ -4,8 +4,11 @@
 //  que expõem globalThis.DESTINO e globalThis.ARCOS (contrato no backlog).
 //  Se eles ainda não existirem, um stub vazio entra no lugar e a interface
 //  se esconde ou cai para o que dá para mostrar com o estado do motor.
+//  Fase 2: E5 encruzilhada (.sheet.encruzilhada + m.lados), E6 década em
+//  revista (.sheet.decada + m.revista) e meta da década, 🌅 Vida do Dia
+//  (globalThis.VIDADODIA) na tela Nova vida, na aba Vida e na morte.
 //  Ganchos usados: topoVida, topoNova, telas.morte, secao('pessoas'),
-//  ligar, init.
+//  ligar, init (embrulha proximoModal para ler m.lados / m.revista).
 // =====================================================================
 'use strict';
 (function () {
@@ -14,8 +17,10 @@
     sonhoAtual: () => null, metaDecada: () => null, momentos: () => [], retrospectiva: () => null, pedirPausa: () => false,
   };
   const STUB_ARCOS = { ativos: () => [] };
+  const STUB_VD = { info: () => null, comecar: () => {}, textoCompartilhar: () => '' };
   const D = () => globalThis.DESTINO || STUB_DESTINO;
   const A = () => globalThis.ARCOS || STUB_ARCOS;
+  const VD = () => globalThis.VIDADODIA || STUB_VD;
   function tente(fn, padrao) {
     try { const r = fn(); return r === undefined || r === null ? padrao : r; } catch (e) { console.warn('[destino-ui]', e); return padrao; }
   }
@@ -39,18 +44,17 @@
   function topoVida() {
     if (!V) return '';
     const s = sonhoNormal();
-    const meta = chama(D, 'metaDecada', null);
-    const linhaMeta = meta && meta.nome
-      ? `<div class="dv-meta"><span>🎯 ${esc(meta.nome)}</span>${typeof meta.pct === 'number' ? `<b>${pct(meta.pct)}%</b>` : ''}</div>` : '';
+    const linhaMeta = metaHtml(chama(D, 'metaDecada', null));
+    const selo = seloDiaria();
     if (!s) {
       const txt = V.idade < 12 ? 'Ainda é cedo para sonhar. A vida vai te mostrar o caminho.' : 'Você ainda não sabe o que quer da vida…';
-      return `<div class="dv-sonho vazio" role="note"><span class="dv-ic" aria-hidden="true">🌫️</span><span class="dv-txt">${txt}</span></div>${linhaMeta}`;
+      return `${selo}<div class="dv-sonho vazio" role="note"><span class="dv-ic" aria-hidden="true">🌫️</span><span class="dv-txt">${txt}</span></div>${linhaMeta}`;
     }
     const prox = s.marcos.find((m) => !m.feito);
     const feito = !prox && s.marcos.length;
     const acao = prox ? (prox.acao || prox.dica || prox.nome || '') : '';
     const onde = prox && prox.onde ? ` — ${prox.onde}` : '';
-    return `<button class="dv-sonho${feito ? ' cumprido' : ''}" data-dv="sonho" aria-label="Seu sonho: ${esc(s.nome)}, ${s.pct}%. Toque para ver os marcos.">
+    return `${selo}<button class="dv-sonho${feito ? ' cumprido' : ''}" data-dv="sonho" aria-label="Seu sonho: ${esc(s.nome)}, ${s.pct}%. Toque para ver os marcos.">
       <span class="dv-ic" aria-hidden="true">${esc(s.icone)}</span>
       <span class="dv-corpo">
         <span class="dv-topo"><b>${esc(s.nome)}</b><span class="dv-pct">${s.pct}%</span></span>
@@ -59,6 +63,87 @@
       </span>
       <span class="chev" aria-hidden="true">›</span>
     </button>${linhaMeta}`;
+  }
+
+  // ---------- E6 · meta da década (linha com barra, logo abaixo do sonho)
+  // DESTINO.metaDecada() → { id, nome, desc, prazo, pct }; prazo = idade-limite (ou texto)
+  function prazoTxt(prazo) {
+    if (typeof prazo === 'number' && isFinite(prazo)) {
+      if (prazo > 200) return `até ${prazo}`;
+      const falta = V ? prazo - V.idade : 0;
+      return `até os ${prazo}${V ? (falta > 1 ? ` · faltam ${falta} anos` : falta === 1 ? ' · último ano' : falta <= 0 ? ' · prazo esgotado' : '') : ''}`;
+    }
+    return typeof prazo === 'string' ? prazo : '';
+  }
+  function metaHtml(meta) {
+    if (!meta || typeof meta !== 'object' || !meta.nome) return '';
+    const temPct = typeof meta.pct === 'number' && isFinite(meta.pct);
+    const p = temPct ? pct(meta.pct) : 0;
+    const ok = meta.cumprida || meta.feita || (temPct && p >= 100);
+    const prazo = ok ? '✓ Meta cumprida' : prazoTxt(meta.prazo);
+    return `<div class="dv-meta${ok ? ' ok' : ''}" role="group" aria-label="Meta da década: ${esc(meta.nome)}${temPct ? `, ${p}%` : ''}">
+      <span class="dv-meta-ic" aria-hidden="true">${esc(meta.icone || '🎯')}</span>
+      <span class="dv-meta-c"><span class="dv-meta-t"><b>${esc(meta.nome)}</b>${prazo ? `<em>${esc(prazo)}</em>` : ''}</span>
+        ${temPct ? `<span class="dv-barra" aria-hidden="true"><i style="width:${p}%"></i></span>` : ''}
+        ${meta.desc && !ok ? `<span class="dv-meta-d">${esc(meta.desc)}</span>` : ''}</span>
+      ${temPct ? `<b class="dv-meta-p">${p}%</b>` : ''}</div>`;
+  }
+
+  // ---------- 🌅 Vida do Dia
+  function vdInfo() {
+    const i = chama(VD, 'info', null);
+    return i && typeof i === 'object' ? i : null;
+  }
+  // '2026-12-31', '20261231', '31/12/2026', Date ou número AAAAMMDD → '31/12'
+  function dataCurta(d) {
+    if (d instanceof Date && !isNaN(d)) return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const t = String(d === undefined || d === null ? '' : d).trim();
+    let m = t.match(/^(\d{4})-?(\d{2})-?(\d{2})/);
+    if (m) return `${m[3]}/${m[2]}`;
+    m = t.match(/^(\d{1,2})\/(\d{1,2})/);
+    if (m) return `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}`;
+    return t;
+  }
+  // data da Vida do Dia desta vida (V.diaria pode ser true, a data, ou um objeto com .data)
+  function dataDiaria() {
+    if (!V || !V.diaria) return '';
+    const d = V.diaria;
+    if (typeof d === 'string' || typeof d === 'number' || d instanceof Date) return dataCurta(d);
+    if (typeof d === 'object' && d.data) return dataCurta(d.data);
+    const i = vdInfo();
+    return i && i.data ? dataCurta(i.data) : '';
+  }
+  function seloDiaria() {
+    if (!V || !V.diaria) return '';
+    const d = dataDiaria();
+    return `<div class="vd-selo" role="note">🌅 Vida do Dia${d ? ` · ${esc(d)}` : ''}</div>`;
+  }
+  function cartaoDiaria() {
+    const i = vdInfo();
+    if (!i) return '';
+    const d = dataCurta(i.data || new Date());
+    const nome = [i.nome, i.sobrenome].filter(Boolean).join(' ');
+    const seq = Math.max(0, Math.round(num(i.sequencia)));
+    const mh = i.melhorHoje && typeof i.melhorHoje === 'object' ? i.melhorHoje : null;
+    const l = mh ? (mh.letra || (typeof mh.nota === 'number' ? letraDe(mh.nota) : '')) : '';
+    const av = typeof avatar === 'function' ? avatar(i.sexo === 'F' ? 'F' : 'M', 30) : i.sexo === 'F' ? '👩' : '👨';
+    return `<div class="card vd-card">
+      <div class="vd-faixa"><span class="vd-tit">🌅 Vida do Dia${d ? ` · ${esc(d)}` : ''}</span>${seq ? `<span class="vd-seq" aria-label="Sequência de ${seq} ${seq === 1 ? 'dia' : 'dias'}">🔥 ${seq} ${seq === 1 ? 'dia' : 'dias'}</span>` : ''}</div>
+      <div class="vd-quem"><span class="vd-av" aria-hidden="true">${av}</span>
+        <div class="grow"><span class="mini">Hoje, todo mundo nasce como</span><b>${esc(nome || 'Alguém')}</b>${i.cidade ? `<span class="mini">📍 ${esc(i.cidade)}</span>` : ''}</div></div>
+      ${mh ? `<div class="vd-melhor"><span class="dv-letra micro ${l ? classeLetra(l) : 'l-sem'}"><span>${esc(l && l.length <= 2 ? l : '·')}</span></span>
+          <span class="grow"><span class="mini">Seu melhor hoje${typeof mh.nota === 'number' ? ` · ${Math.round(mh.nota)}/100` : ''}</span>${mh.titulo ? `<i>${esc(mh.titulo)}</i>` : ''}</span></div>`
+        : '<p class="mini vd-expl">A mesma vida, com a mesma sorte, para todo mundo que jogar hoje. Compare com os amigos.</p>'}
+      <button class="btn primary big vd-jogar" data-vd="jogar">${i.jogadaHoje ? '🔁 Viver de novo' : '🌅 Viver a Vida do Dia'}</button>
+    </div>`;
+  }
+  function comecarDiaria() {
+    if (modalAberto) return;
+    const vd = VD();
+    if (typeof vd.comecar !== 'function') return;
+    tente(() => vd.comecar(), null);
+    // se o back não trocou de tela, vai para a vida nova
+    if (V && !V.morto && tab === 'nova') { tab = 'vida'; render(); }
   }
 
   function abrirSonho() {
@@ -146,6 +231,7 @@
       `💰 ${fmtCurto(patrimonio())}`,
       `👶 ${V.pessoas.filter((p) => p.tipo === 'filho').length} ${V.pessoas.filter((p) => p.tipo === 'filho').length === 1 ? 'filho(a)' : 'filhos'}`,
       `🌳 ${V.geracao || 1}ª geração`,
+      V.diaria ? `🌅 Vida do Dia${dataDiaria() ? ` ${esc(dataDiaria())}` : ''}` : '',
     ].filter(Boolean).map((x) => `<span class="chip-t">${x}</span>`).join('');
     const top = r.top.slice(0, 5).slice().sort((a, b) => num(a.idade) - num(b.idade));
     const letra = r.letra || '';
@@ -222,6 +308,19 @@
     let y = M + 50;
     ctx.fillStyle = ac; ctx.font = `800 34px ${fonte}`;
     ctx.fillText('OUTRA VIDA', W / 2, y);
+    if (V.diaria) {
+      // faixa "Vida do Dia 31/12"
+      const d = dataDiaria();
+      const rot = `🌅 VIDA DO DIA${d ? ` ${d}` : ''}`;
+      ctx.font = `900 32px ${fonte}`;
+      const lw = ctx.measureText(rot).width + 64, fy = y + 26, fh = 58;
+      ctx.fillStyle = '#f6a609';
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(W / 2 - lw / 2, fy, lw, fh, 29); ctx.fill(); } else ctx.fillRect(W / 2 - lw / 2, fy, lw, fh);
+      ctx.fillStyle = '#1a1200'; ctx.textBaseline = 'middle';
+      ctx.fillText(rot, W / 2, fy + fh / 2 + 2);
+      ctx.textBaseline = 'alphabetic';
+      y += fh + 30;
+    }
     y += 90;
     ctx.fillStyle = txt; ctx.font = `900 64px ${fonte}`;
     for (const l of quebra(ctx, nomeCompleto(V), W - 2 * M)) { ctx.fillText(l, W / 2, y); y += 72; }
@@ -279,8 +378,10 @@
     const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
     if (!blob) { toast('Não deu para montar o cartão.'); return; }
     const r = retro();
-    const nomeArq = `outra-vida-${(V.nome || 'vida').toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.png`;
-    const texto = `${nomeCompleto(V)} (${V.anoNasc}–${anoAtual()})${r.letra ? ` · ${r.letra}` : ''}${r.titulo ? ` · “${r.titulo}”` : ''} — Outra Vida`;
+    const nomeArq = `outra-vida-${V.diaria ? 'do-dia-' : ''}${(V.nome || 'vida').toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.png`;
+    const txtDia = V.diaria ? chama(VD, 'textoCompartilhar', '') : '';
+    const texto = typeof txtDia === 'string' && txtDia.trim() ? txtDia.trim()
+      : `${V.diaria ? `Vida do Dia ${dataDiaria()}: ` : ''}${nomeCompleto(V)} (${V.anoNasc}–${anoAtual()})${r.letra ? ` · ${r.letra}` : ''}${r.titulo ? ` · “${r.titulo}”` : ''} — Outra Vida`;
     try {
       const arq = new File([blob], nomeArq, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [arq] }) && navigator.share) {
@@ -297,12 +398,13 @@
   // ---------- E3 · topo da tela "Nova vida": melhor nota e últimas vidas
   function topoNova() {
     const cem = lista(S && S.cemiterio).filter((c) => c && typeof c === 'object');
-    if (!cem.length) return '';
+    const dia = cartaoDiaria();
+    if (!cem.length) return dia ? `<div class="dv-nova">${dia}</div>` : '';
     const comNota = cem.filter((c) => typeof c.nota === 'number');
     const melhor = comNota.reduce((m, c) => (!m || c.nota > m.nota ? c : m), null);
     const ult = cem.slice(0, 5);
     const letraDeC = (c) => c.letra || (typeof c.nota === 'number' ? letraDe(c.nota) : '');
-    return `<div class="dv-nova">
+    return `<div class="dv-nova">${dia}
       ${melhor ? `<div class="card dv-recorde"><div class="dv-letra mini-l ${classeLetra(letraDeC(melhor))}${letraDeC(melhor).length > 2 ? ' longa' : ''}"><span>${esc(letraDeC(melhor))}</span></div>
         <div class="grow"><span class="mini">🏆 Sua melhor vida · ${Math.round(melhor.nota)}/100</span><b>${esc(melhor.nome || '')}</b>${melhor.titulo ? `<span class="dv-t">${esc(melhor.titulo)}</span>` : ''}</div></div>` : ''}
       <details class="secao dv-ultimas"><summary><h3>🪦 Últimas vidas</h3><span class="dv-letrinhas" aria-hidden="true">${ult.map((c) => {
@@ -368,10 +470,137 @@
       if (sub) { sub.classList.add('dv-cap-selo'); if (!/^📖/.test(sub.textContent)) sub.textContent = `📖 ${sub.textContent}`; }
       else if (cap && h && !sh.querySelector('.dv-cap-selo')) h.insertAdjacentHTML('beforebegin', `<div class="dv-cap-selo">📖 ${esc(cap)}</div>`);
     }
+    // sem o embrulho de proximoModal, ao menos o selo e o aviso aparecem
+    if (sh.classList.contains('encruzilhada')) tente(() => decorarEncruzilhada(sh, null), null);
+    if (sh.classList.contains('decada')) tente(() => decorarDecada(sh, null), null);
     if (sh.classList.contains('momento')) {
       if (!sh.querySelector('.dv-confete')) sh.insertAdjacentHTML('afterbegin', '<div class="dv-confete" aria-hidden="true"><i></i><i></i><i></i></div>');
       if (!reduzMov() && navigator.vibrate) { try { navigator.vibrate([40, 60, 120]); } catch (_) { /* sem vibração */ } }
     }
+  }
+
+  // ---------- E5 · encruzilhada: "dois futuros" lado a lado
+  // m.lados = [{ titulo, futuro:[linhas] }, { … }]; a opção i vai para baixo da coluna i
+  function itensTexto(x) {
+    if (Array.isArray(x)) return x.map((l) => (l && typeof l === 'object' ? l.texto || l.t || '' : String(l || ''))).filter(Boolean);
+    return typeof x === 'string' && x ? [x] : [];
+  }
+  function decorarEncruzilhada(sh, m) {
+    if (sh.dataset.ezOk) return;
+    sh.dataset.ezOk = '1';
+    const h = sh.querySelector('h2');
+    if (h && !sh.querySelector('.ez-selo')) h.insertAdjacentHTML('beforebegin', '<div class="ez-selo">🔀 Encruzilhada</div>');
+    const opts = sh.querySelector('.opts');
+    const lados = lista(m && m.lados).filter((l) => l && typeof l === 'object').slice(0, 2);
+    if (lados.length === 2 && opts && !sh.querySelector('.ez-cols, .encz')) {
+      const cols = lados.map((l, i) => {
+        const fut = itensTexto(l.futuro || l.linhas);
+        return `<div class="ez-col ez-${i ? 'b' : 'a'}" data-ez="${i}">
+          ${l.icone ? `<span class="ez-ic" aria-hidden="true">${esc(l.icone)}</span>` : ''}
+          <h3>${esc(l.titulo || l.nome || (i ? 'O outro caminho' : 'Um caminho'))}</h3>
+          ${fut.length ? `<ul class="ez-futuro">${fut.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+          <div class="ez-pe"></div></div>`;
+      }).join('<span class="ez-ou" aria-hidden="true">ou</span>');
+      opts.insertAdjacentHTML('beforebegin', `<div class="ez-cols" role="group" aria-label="Dois futuros possíveis">${cols}</div>`);
+      // move os botões (com o onclick já ligado por proximoModal) para debaixo de cada coluna
+      sh.querySelectorAll('.ez-col').forEach((c, i) => {
+        const b = opts.querySelector(`[data-o="${i}"]`);
+        if (b) { b.classList.add('ez-btn'); c.querySelector('.ez-pe').appendChild(b); }
+      });
+      if (!opts.children.length) opts.remove();
+      // com as colunas na tela, o texto longo de reserva vira só a introdução
+      const p = sh.querySelector('h2 + p');
+      if (p && m && m.intro) p.textContent = m.intro;
+      if (h) h.textContent = h.textContent.replace(/^\s*Encruzilhada\s*·\s*/, '');
+    }
+    const alvo = sh.querySelector('.ez-cols') || sh.querySelector('.opts');
+    if (alvo && !sh.querySelector('.ez-aviso')) {
+      alvo.insertAdjacentHTML('beforebegin', '<p class="ez-aviso" role="note">⚠️ Escolha sem volta</p>');
+    }
+  }
+
+  // ---------- E6 · década em revista
+  // m.revista = { de, ate, dinheiro:{antes,depois}, pessoas:{ganhou:[], perdeu:[]}, melhor }
+  function periodoTxt(de, ate) {
+    if (typeof de === 'number' && typeof ate === 'number') return de > 200 ? `${de}–${ate}` : `dos ${de} aos ${ate} anos`;
+    return [de, ate].filter((x) => x !== undefined && x !== null && x !== '').join('–');
+  }
+  function nomeGente(p) {
+    if (!p) return '';
+    if (typeof p === 'string') return p;
+    if (typeof p === 'object') {
+      const n = p.nome || (typeof nomeCompleto === 'function' && p.sobrenome ? nomeCompleto(p) : '');
+      const r = p.rotulo || p.papel || p.tipo || '';
+      return n ? `${n}${r && typeof r === 'string' && r !== 'filho' ? ` (${r})` : ''}` : String(r || '');
+    }
+    return '';
+  }
+  function gentes(arr, sinal) {
+    const xs = lista(arr).map(nomeGente).filter(Boolean);
+    if (!xs.length) return '';
+    const vis = xs.slice(0, 4), resto = xs.length - vis.length;
+    return `<ul class="dz-gente ${sinal === '+' ? 'ganhou' : 'perdeu'}" aria-label="${sinal === '+' ? 'Chegaram' : 'Partiram'}">${vis.map((n) => `<li><i aria-hidden="true">${sinal === '+' ? '＋' : '−'}</i>${esc(n)}</li>`).join('')}${resto > 0 ? `<li class="mais">e mais ${resto}</li>` : ''}</ul>`;
+  }
+  function revistaHtml(rv) {
+    if (!rv || typeof rv !== 'object') return '';
+    const per = periodoTxt(rv.de, rv.ate);
+    const dn = rv.dinheiro && typeof rv.dinheiro === 'object' ? rv.dinheiro : null;
+    const fc = (x) => (typeof fmtCurto === 'function' ? fmtCurto(x) : String(Math.round(x)));
+    let din = '';
+    if (dn && typeof dn.antes === 'number' && typeof dn.depois === 'number') {
+      const dif = dn.depois - dn.antes, cl = dif > 0 ? 'sobe' : dif < 0 ? 'cai' : 'igual';
+      din = `<div class="dz-box dz-din ${cl}"><span class="mini">💰 Patrimônio</span>
+        <span class="dz-de-para"><span>${esc(fc(dn.antes))}</span><i aria-hidden="true">→</i><b>${esc(fc(dn.depois))}</b></span>
+        <small>${dif > 0 ? '▲ +' : dif < 0 ? '▼ −' : '= '}${esc(fc(Math.abs(dif)))}</small></div>`;
+    }
+    const pe = rv.pessoas && typeof rv.pessoas === 'object' ? rv.pessoas : {};
+    const g = gentes(pe.ganhou, '+'), pd = gentes(pe.perdeu, '-');
+    const pes = g || pd ? `<div class="dz-box dz-pes"><span class="mini">🫂 Pessoas</span>${g}${pd}</div>`
+      : '<div class="dz-box dz-pes vazio"><span class="mini">🫂 Pessoas</span><small>Ninguém chegou, ninguém partiu.</small></div>';
+    const ml = rv.melhor;
+    const mo = ml && typeof ml === 'object' ? ml : ml ? { texto: String(ml) } : null;
+    const melhor = mo && (mo.texto || mo.nome) ? `<div class="dz-melhor"><span class="dz-m-ic" aria-hidden="true">${esc(mo.icone || '⭐')}</span>
+      <div><span class="mini">Melhor momento${typeof mo.idade === 'number' ? ` · aos ${mo.idade}` : ''}</span><p>${esc(mo.texto || mo.nome)}</p></div></div>` : '';
+    return `<div class="dz-revista">
+      <div class="dz-faixa"><span>📼 Década em revista</span>${per ? `<b>${esc(per)}</b>` : ''}</div>
+      <div class="dz-grade">${din}${pes}</div>${melhor}</div>
+      <p class="dz-escolha">🎯 Escolha <b>uma</b> meta para a próxima década</p>`;
+  }
+  function decorarDecada(sh, m) {
+    if (sh.dataset.dzOk) return;
+    sh.dataset.dzOk = '1';
+    const opts = sh.querySelector('.opts');
+    if (m && m.revista && opts && !sh.querySelector('.dz-revista')) opts.insertAdjacentHTML('beforebegin', revistaHtml(m.revista));
+    // metas viram cartões: ícone e descrição opcionais (o.icone, o.desc)
+    const ops = lista(m && m.opcoes);
+    if (opts) opts.querySelectorAll('[data-o]').forEach((b) => {
+      const o = ops[+b.dataset.o] || {};
+      b.classList.add('dz-meta');
+      if (o.desc && !b.querySelector('small')) b.insertAdjacentHTML('beforeend', `<small>${esc(o.desc)}</small>`);
+    });
+  }
+
+  // decora o modal que acabou de abrir com os dados que só existem no objeto m
+  function decorar(m) {
+    const sh = document.querySelector('#modal .sheet');
+    if (!sh) return;
+    tente(() => {
+      if (sh.classList.contains('encruzilhada')) decorarEncruzilhada(sh, m);
+      if (sh.classList.contains('decada')) decorarDecada(sh, m);
+    }, null);
+  }
+  function embrulharModal() {
+    const orig = globalThis.proximoModal;
+    if (typeof orig !== 'function' || orig.__dv) return false;
+    const novo = function () {
+      const m = typeof fila !== 'undefined' && Array.isArray(fila) ? fila[0] : null;
+      const r = orig.apply(this, arguments);
+      if (m && modalAberto) decorar(m);
+      return r;
+    };
+    novo.__dv = true;
+    globalThis.proximoModal = novo;
+    return globalThis.proximoModal === novo;
   }
 
   MODULOS.push({
@@ -387,11 +616,15 @@
       if (V && tab === 'pessoas') seloArcos();
     },
     init() {
+      embrulharModal();
       const box = document.getElementById('modal');
       if (box && 'MutationObserver' in window) new MutationObserver(enfeitarModal).observe(box, { childList: true });
+      // a tela Nova vida não passa pelo ligar(): o botão da Vida do Dia vai por delegação
+      const view = document.getElementById('view');
+      if (view) view.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-vd="jogar"]')) comecarDiaria(); });
     },
   });
 
   // usado pelos testes automatizados
-  globalThis.__destinoUI = { topoVida, topoNova, telaMorte, secaoPessoas, desenharCartao, retro, abrirSonho };
+  globalThis.__destinoUI = { topoVida, topoNova, telaMorte, secaoPessoas, desenharCartao, retro, abrirSonho, metaHtml, cartaoDiaria, revistaHtml, decorar, dataCurta };
 })();
