@@ -104,6 +104,7 @@
     ativa: () => !!(V && V.diaria && !V.morto),
     // testes: VIDADODIA.agora = () => new Date(2026, 11, 31)
     agora: null, cartaoPadrao: true, _quem: quem, _hash: hash,
+    comecando: () => comecando,   // deus.js: o nascimento da Vida do Dia ignora o nascimento personalizado
   };
 
   // a tela de verdade fica no front (destino-ui.js); o cartão simples daqui só aparece sem ele
@@ -136,6 +137,7 @@
     herdar() { if (V) delete V.diaria; },
     morrer() {
       if (!V || !V.diaria) return;
+      if (V.deus) { soltar(); return; }   // Modo Deus (deus.js): nunca conta como resultado do dia
       const d = estado(), c = S.cemiterio[0] || {};
       const r = { nota: typeof c.nota === 'number' ? c.nota : 0, letra: c.letra || '—', titulo: c.titulo || nomeCompleto(V) };
       c.diaria = V.diaria;

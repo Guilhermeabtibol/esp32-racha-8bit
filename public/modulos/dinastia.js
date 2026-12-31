@@ -156,7 +156,7 @@
   }
   function checarMetas(quando, celebrar) {
     const F = fam();
-    if (!F) return [];
+    if (!F || (V && V.deus)) return [];   // Modo Deus (deus.js): metas da dinastia não contam
     const novas = [];
     for (const m of METAS) {
       if (m.quando !== quando || F.metas[m.id]) continue;
@@ -386,6 +386,7 @@
   function reconstruirLendas() {
     const L = S.lendas = novoLendas();
     [...(S.cemiterio || [])].reverse().forEach((c) => {
+      if (c && c.deus) return;   // vidas no Modo Deus não entram no Mural
       const quem = { nome: c.nome, ano: c.morte, titulo: c.titulo };
       statsDe(L, c);
       bater(L, 'maisLonga', c.idade, quem);
@@ -462,6 +463,13 @@
     const c = S.cemiterio[0] || {};
     const x = genAtual(F);
     Object.assign(x, { nota: typeof c.nota === 'number' ? c.nota : null, letra: c.letra || null, titulo: c.titulo || null });
+    // Modo Deus (deus.js): a geração fica na árvore, mas sem nota, sem mexer na reputação e fora do Mural de Lendas
+    if (V.deus) {
+      Object.assign(x, { nota: null, deus: true });
+      F.repAntes = F.rep; F.ultDelta = 0; F.ultLinhas = [{ v: 0, t: 'Vida no Modo Deus: a reputação não muda' }];
+      Object.assign(c, { fam: V.fam.id, familia: F.sobrenome, reputacao: F.rep, origem: V.origem || 'comum' });
+      return;
+    }
     // reputação
     const { d, linhas } = deltaDaVida(x.nota);
     F.repAntes = F.rep;

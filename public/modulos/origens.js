@@ -95,6 +95,8 @@
     return S.origens;
   }
   const liberada = (o) => !!(o.livre || estado().desbloq[o.id] !== undefined);
+  // Modo Deus (deus.js): com DEUS.nascerConfig.ativo + origemLivre, origens bloqueadas podem ser escolhidas
+  const deusLivre = () => !!(globalThis.DEUS && DEUS.nascerConfig && DEUS.nascerConfig.ativo && DEUS.nascerConfig.origemLivre);
 
   // confere desbloqueios novos (depois de cada morte e ao carregar saves antigos)
   function conferir(silencioso) {
@@ -122,7 +124,7 @@
   }
   function escolher(id) {
     const E = estado(), o = defDe(id || 'comum');
-    if (!o || !liberada(o)) return false;
+    if (!o || (!liberada(o) && !deusLivre())) return false;
     E.escolhida = o.id;
     E.novas = E.novas.filter((x) => x !== o.id);
     try { save(); } catch (_) { /* antes do primeiro save */ }
@@ -143,12 +145,12 @@
       const id = (opts && opts.origem) || 'comum';
       const o = defDe(id);
       // origem bloqueada ou desconhecida vira Comum (e a Vida do Dia nunca passa origem)
-      if (!o || !liberada(o) || V.diaria) { V.origem = 'comum'; return; }
+      if (!o || (!liberada(o) && !deusLivre()) || V.diaria) { V.origem = 'comum'; return; }
       V.origem = o.id;
       if (o.aplicar) { try { o.aplicar(); } catch (e) { console.error('origens.aplicar', o.id, e); } }
     },
     nasceu() { const o = daVida(); if (o && o.narrar) { try { o.narrar(); } catch (e) { console.error('origens.narrar', e); } } },
     ano() { const o = daVida(); if (o && o.ano) { try { o.ano(); } catch (e) { console.error('origens.ano', e); } } },
-    morrer() { try { conferir(false); } catch (e) { console.error('origens.morrer', e); } },
+    morrer() { if (V && V.deus) return; try { conferir(false); } catch (e) { console.error('origens.morrer', e); } },
   });
 })();

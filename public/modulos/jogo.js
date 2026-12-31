@@ -64,6 +64,7 @@
 
   function checarDesafio() {
     const j = V.jogo;
+    if (V.deus) return;   // Modo Deus (deus.js): desafios ficam congelados, sem selos
     if (!j.desafio || j.desafio.ok || j.desafio.falhou) return;
     const d = desafioPorId(j.desafio.id);
     if (!d) return;

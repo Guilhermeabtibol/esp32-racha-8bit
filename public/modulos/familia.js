@@ -226,7 +226,8 @@
       patrimonio: patrimonio(), cidade: V.cidade, conjuge: conj.join(', '),
       filhos: V.pessoas.filter((p) => p.tipo === 'filho').map((p) => ({ nome: p.nome, vivo: p.vivo, idade: p.idade })), herdeiro: null,
       // fase 3: nota da vida (para a nota da dinastia e o Mural de Lendas)
-      ...(S.cemiterio[0] && typeof S.cemiterio[0].nota === 'number' ? { nota: S.cemiterio[0].nota, letra: S.cemiterio[0].letra, titulo: S.cemiterio[0].titulo } : {}) });
+      ...(S.cemiterio[0] && S.cemiterio[0].deus ? { deus: true } : {}),   // vida no Modo Deus: sem nota na árvore
+      ...(S.cemiterio[0] && !S.cemiterio[0].deus && typeof S.cemiterio[0].nota === 'number' ? { nota: S.cemiterio[0].nota, letra: S.cemiterio[0].letra, titulo: S.cemiterio[0].titulo } : {}) });
     S.familias = S.familias || {};
     S.familias[V.fam.id] = Object.assign(S.familias[V.fam.id] || { sobrenome: V.sobrenome, inicio: V.fam.inicio }, { fim: anoAtual() });
   }

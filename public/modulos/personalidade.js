@@ -436,5 +436,5 @@
   );
 
   // usado pelos testes automatizados
-  globalThis.__pers = { clique, postar, publi, tratarVicio, criarPerfil, pegarVicio, TRACOS, VICIOS };
+  globalThis.__pers = { clique, postar, publi, tratarVicio, criarPerfil, pegarVicio, TRACOS, VICIOS, OPOSTOS, compativel };   // OPOSTOS/compativel: deus.js
 })();

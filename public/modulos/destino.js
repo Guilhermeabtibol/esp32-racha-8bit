@@ -314,14 +314,14 @@
   }
 
   // ---------- marcos do sonho
-  function checarMarcos(silencioso) {
+  function checarMarcos(silencioso, forcar) {
     const d = D(), s = d && sonhoPorId(d.sonho);
     if (!s) return [];
     const novos = [];
     for (const m of s.marcos) {
       if (d.marcos[m.id] !== undefined) continue;
-      let ok = false;
-      try { ok = m.ok(); } catch (_) { ok = false; }
+      let ok = m.id === forcar;   // forcar: id do marco cumprido à força (Modo Deus)
+      try { ok = ok || m.ok(); } catch (_) { ok = ok || false; }
       if (ok) { d.marcos[m.id] = V.idade; novos.push(m); }
     }
     if (!novos.length || silencioso) return novos;
@@ -954,6 +954,9 @@
     pedirPausa() { const d = D(); if (!d || !d.pausar) return false; d.pausar = false; return true; },
     // usados por arcos.js e testes
     registrar, caminho, SONHOS, nota: () => (D() ? calcNota() : null), eixoExtra,
+    // Modo Deus (deus.js): escolhe qualquer sonho e cumpre o próximo marco com o registro/festa de sempre
+    escolherSonho: (id) => (D() && sonhoPorId(id) ? escolher(id, []) : null),
+    forcarMarco: () => { const d = D(), s = d && sonhoPorId(d.sonho), m = s && proximoMarco(s); if (!m) return null; checarMarcos(false, m.id); return { id: m.id, nome: m.nome, ultimo: m === s.marcos[s.marcos.length - 1] }; },
     sonhoDaOrigem: (origem) => { const s = SONHOS.find((x) => x.so === origem); return s ? { id: s.id, icone: s.icone, nome: s.nome, frase: s.frase } : null; },
   };
 

@@ -541,6 +541,23 @@
       const hostil = ativo ? (ativo.dados && ativo.dados.r <= 0) : ['rancor', 'eterna', 'luto'].includes(fim.desfecho);
       return hostil ? { familia: p.sobrenome, nome: p.nome, sexo: p.sexo, clima: 'hostil' } : null;
     },
+    // Modo Deus (deus.js): lista e início forçado de um arco (ignora pode() e o sorteio; respeita o limite de ativos)
+    defs: () => DEFS.map((d) => ({ id: d.id, icone: d.icone, total: d.total, nome: (() => { try { return d.nome(null); } catch (_) { return d.id; } })() })),
+    podeIniciar(id) { const d = def(id), A = V && V.arcos; if (!d || !A) return false; try { return !A.iniciados.includes(id) && A.ativos.length < MAX_ATIVOS && !!d.pode(); } catch (_) { return false; } },
+    iniciar(id) {
+      const d = def(id), A = V && V.arcos;
+      if (!d || !A) return 'Arco desconhecido.';
+      if (A.ativos.some((a) => a.id === id)) return 'Esse arco já está em andamento.';
+      if (A.ativos.length >= MAX_ATIVOS) return `Já há ${MAX_ATIVOS} histórias em andamento.`;
+      const a = { id: d.id, cap: 1, prox: 0, pessoaId: null, dados: {}, desde: V.idade };
+      if (!A.iniciados.includes(d.id)) A.iniciados.push(d.id);
+      A.ativos.push(a);
+      A.ultCap = V.idade;
+      const r = d.iniciar(a);
+      if (A.ativos.includes(a)) a.prox = d.proximo(a);
+      mostrar(a, r, 1);
+      return '';
+    },
     pendentes() {
       if (!V || !V.arcos) return [];
       return V.arcos.ativos.map((a) => { const p = pessoa(a), d = def(a.id); return p ? `A história com ${p.nome} (${d.nome(p).toLowerCase()}) ficou sem final.` : ''; }).filter(Boolean);

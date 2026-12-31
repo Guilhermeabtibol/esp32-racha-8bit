@@ -239,12 +239,14 @@
       `👶 ${V.pessoas.filter((p) => p.tipo === 'filho').length} ${V.pessoas.filter((p) => p.tipo === 'filho').length === 1 ? 'filho(a)' : 'filhos'}`,
       `🌳 ${V.geracao || 1}ª geração`,
       V.diaria ? `🌅 Vida do Dia${dataDiaria() ? ` ${esc(dataDiaria())}` : ''}` : '',
+      V.deus ? '✨ Modo Deus' : '',
     ].filter(Boolean).map((x) => `<span class="chip-t">${x}</span>`).join('');
     const top = r.top.slice(0, 5).slice().sort((a, b) => num(a.idade) - num(b.idade));
     const letra = r.letra || '';
     let d = 0; const prox = (passo = 0.25) => `style="--d:${(d += passo).toFixed(2)}s"`;
 
-    return `<section class="morte dv-morte${anima ? ' anima' : ''}">
+    return `<section class="morte dv-morte${anima ? ' anima' : ''}${V.deus ? ' dz-morte' : ''}">
+      ${V.deus ? '<div class="dz-faixa-morte" role="note">✨ Vida no Modo Deus — não entra nos recordes</div>' : ''}
       <div class="lapide dv-in" style="--d:0s"><div class="cruz">🕊️</div><div class="rip">Aqui descansa</div><h2>${esc(nomeCompleto(V))}</h2>
         <p class="datas">${V.anoNasc} – ${anoAtual()}</p><p class="muted">Viveu ${anosTxt(V.idade)} · ${esc(V.causa)}</p>
         ${frase ? `<p class="frase">“${esc(frase)}”</p>` : ''}
@@ -317,6 +319,7 @@
     let y = M + 50;
     ctx.fillStyle = ac; ctx.font = `800 34px ${fonte}`;
     ctx.fillText('OUTRA VIDA', W / 2, y);
+    if (V.deus) { ctx.fillStyle = '#e0a92a'; ctx.font = `800 28px ${fonte}`; ctx.fillText('✨ MODO DEUS', W / 2, y + 40); y += 40; }
     if (V.diaria) {
       // faixa "Vida do Dia 31/12"
       const d = dataDiaria();
@@ -390,7 +393,7 @@
     const nomeArq = `outra-vida-${V.diaria ? 'do-dia-' : ''}${(V.nome || 'vida').toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.png`;
     const txtDia = V.diaria ? chama(VD, 'textoCompartilhar', '') : '';
     const texto = typeof txtDia === 'string' && txtDia.trim() ? txtDia.trim()
-      : `${V.diaria ? `Vida do Dia ${dataDiaria()}: ` : ''}${nomeCompleto(V)} (${V.anoNasc}–${anoAtual()})${r.letra ? ` · ${r.letra}` : ''}${r.titulo ? ` · “${r.titulo}”` : ''} — Outra Vida`;
+      : `${V.diaria ? `Vida do Dia ${dataDiaria()}: ` : ''}${V.deus ? '✨ (Modo Deus) ' : ''}${nomeCompleto(V)} (${V.anoNasc}–${anoAtual()})${r.letra ? ` · ${r.letra}` : ''}${r.titulo ? ` · “${r.titulo}”` : ''} — Outra Vida`;
     try {
       const arq = new File([blob], nomeArq, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [arq] }) && navigator.share) {
@@ -410,7 +413,8 @@
     const dia = cartaoDiaria();
     const og = LU('blocoOrigens');   // cartas de origem logo acima do formulário de nascer
     if (!cem.length) return dia || og ? `<div class="dv-nova">${dia}${og}</div>` : '';
-    const comNota = cem.filter((c) => typeof c.nota === 'number');
+    // vidas no Modo Deus (✨) aparecem na lista, mas não disputam a melhor vida
+    const comNota = cem.filter((c) => typeof c.nota === 'number' && !c.deus);
     const melhor = comNota.reduce((m, c) => (!m || c.nota > m.nota ? c : m), null);
     const ult = cem.slice(0, 5);
     const letraDeC = (c) => c.letra || (typeof c.nota === 'number' ? letraDe(c.nota) : '');
@@ -419,12 +423,12 @@
         <div class="grow"><span class="mini">🏆 Sua melhor vida · ${Math.round(melhor.nota)}/100</span><b>${esc(melhor.nome || '')}</b>${melhor.titulo ? `<span class="dv-t">${esc(melhor.titulo)}</span>` : ''}</div></div>` : ''}
       <details class="secao dv-ultimas"><summary><h3>🪦 Últimas vidas</h3><span class="dv-letrinhas" aria-hidden="true">${ult.map((c) => {
         const l = letraDeC(c);
-        return `<span class="dv-letra micro ${l ? classeLetra(l) : 'l-sem'}"><span>${esc(l && l.length <= 2 ? l : l ? '·' : '–')}</span></span>`;
+        return `<span class="dv-letra micro ${l ? classeLetra(l) : 'l-sem'}${c.deus ? ' dz-l' : ''}"><span>${esc(l && l.length <= 2 ? l : l ? '·' : '–')}</span></span>`;
       }).join('')}</span></summary>
       <div class="list dv-vidas">${ult.map((c) => {
         const l = letraDeC(c);
-        return `<div class="item dv-vida"><span class="dv-letra mini-l ${l ? classeLetra(l) : 'l-sem'}${l.length > 2 ? ' longa' : ''}"><span>${esc(l || '–')}</span></span>
-          <div class="grow"><b>${esc(c.nome || '')}</b><span class="mini">${esc(c.titulo || c.cargo || '—')}</span></div>
+        return `<div class="item dv-vida${c.deus ? ' dz-vida' : ''}"><span class="dv-letra mini-l ${l ? classeLetra(l) : 'l-sem'}${l.length > 2 ? ' longa' : ''}${c.deus ? ' dz-l' : ''}"><span>${esc(l || '–')}</span></span>
+          <div class="grow"><b>${esc(c.nome || '')}${c.deus ? ' <span class="dz-marca" title="Vida no Modo Deus">✨</span>' : ''}</b><span class="mini">${c.deus ? '✨ Modo Deus · ' : ''}${esc(c.titulo || c.cargo || '—')}</span></div>
           <span class="mini dv-anos">${c.nasc || ''}–${c.morte || ''}<br>${typeof c.idade === 'number' ? anosTxt(c.idade) : ''}</span></div>`;
       }).join('')}</div></details>
       ${LU('botaoLendas', 'ld-nova')}${og}

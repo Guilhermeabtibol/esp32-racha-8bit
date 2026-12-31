@@ -417,7 +417,7 @@ function morrer(causa) {
   add(`🪦 Você faleceu aos ${V.idade} anos, de ${causa}.`, 'bad');
   S.cemiterio.unshift({ nome: nomeCompleto(V), nasc: V.anoNasc, morte: anoAtual(), idade: V.idade, causa,
     patrimonio: patrimonio(), frase: fraseKarma(V.karma), cargo: V.trab ? V.trab.cargo : V.aposentado ? 'Aposentado(a)' : '—',
-    filhos: V.pessoas.filter((p) => p.tipo === 'filho').length, geracao: V.geracao || 1 });
+    filhos: V.pessoas.filter((p) => p.tipo === 'filho').length, geracao: V.geracao || 1, ...(V.deus ? { deus: true } : {}) });   // deus: vida no Modo Deus (não conta em recordes)
   hook('morrer', causa);   // módulos completam S.cemiterio[0] (nota, título, sonho...)
   S.cemiterio = S.cemiterio.slice(0, 50);
   fila = [];
@@ -735,6 +735,7 @@ function abrirEmpresa(uid) {
 // ---------- conquistas (valem para todas as vidas do aparelho)
 function checaConquistas() {
   if (!V || typeof CONQUISTAS === 'undefined') return;
+  if (V.deus) return;   // Modo Deus (deus.js): vidas com trapaça não ganham conquistas globais
   for (const c of CONQUISTAS) {
     if (S.conquistas[c.id]) continue;
     let ok = false;
