@@ -36,6 +36,8 @@ function hook(nome, ...args) {
   for (const m of MODULOS) if (typeof m[nome] === 'function') r.push(m[nome](...args));
   return r;
 }
+// junta o HTML devolvido pelos módulos (ignora quem não devolve texto)
+const hookHtml = (nome, ...args) => hook(nome, ...args).filter((x) => typeof x === 'string').join('');
 const somaHook = (nome) => hook(nome).reduce((s, x) => s + (Number(x) || 0), 0);
 const multHook = (nome) => hook(nome).reduce((a, x) => a * (Number(x) || 1), 1);   // multiplicadores (cidade, país...)
 
@@ -54,6 +56,11 @@ function migrar() {
   if (!V.edu.posFeitas) V.edu.posFeitas = [];
   if (V.edu.pos === undefined) V.edu.pos = null;
   if (V.trab && !V.trab.publico && !V.trab.chefe) criarChefe(V.trab);
+  // histórico de experiência (sobrevive ao fim do emprego); saves antigos partem do emprego atual
+  if (!V.exp || typeof V.exp !== 'object') {
+    V.exp = {};
+    if (V.trab && V.trab.id) V.exp[V.trab.id] = { anos: V.trab.anos || 0, nivel: V.trab.nivel || 0, ultimo: V.idade };
+  }
   V.cnh = !!((V.hab.A || V.hab.B) && !V.hab.susp && !V.hab.recicl);
   // negócios, carteira de investimentos e aluguéis
   if (!Array.isArray(V.empresas)) V.empresas = [];
@@ -309,8 +316,9 @@ function anoTrabalho() {
     din(liquido);
     add(`💼 Salário do ano (${t.cargo}): +${fmt(liquido)}`, 'money');
     t.anos++; t.anosCargo++;
+    notarExp(t);
     t.desemp = clamp(t.desemp + R(-7, 6));
-    if (t.publico) { anoServidor(t, emp); return anoPensao(); }
+    if (t.publico) { anoServidor(t, emp); notarExp(t, false); return anoPensao(); }
     // afinidade com o chefe: alta facilita promoção e protege; baixa arrisca
     const af = afinidade();
     if (t.chefe) t.chefe.rel = clamp(t.chefe.rel - R(0, 4));
@@ -318,6 +326,7 @@ function anoTrabalho() {
       t.nivel++; t.anosCargo = 0; t.desemp = 55;
       t.cargo = emp.cargos[t.nivel][0];
       t.salario = Math.round(emp.cargos[t.nivel][1] * (1 + R(-5, 8) / 100));
+      notarExp(t, false);
       mod({ feliz: 8 });
       add(`🎉 Você foi promovido(a) a ${t.cargo}! Novo salário: ${fmt(t.salario)}/ano.`, 'good');
     } else if ((t.desemp < 15 && P(0.5 - (af - 50) / 120)) || (af < 15 && t.desemp < 40 && P(0.15))) {
@@ -408,6 +417,7 @@ function morrer(causa) {
   S.cemiterio.unshift({ nome: nomeCompleto(V), nasc: V.anoNasc, morte: anoAtual(), idade: V.idade, causa,
     patrimonio: patrimonio(), frase: fraseKarma(V.karma), cargo: V.trab ? V.trab.cargo : V.aposentado ? 'Aposentado(a)' : '—',
     filhos: V.pessoas.filter((p) => p.tipo === 'filho').length, geracao: V.geracao || 1 });
+  hook('morrer', causa);   // módulos completam S.cemiterio[0] (nota, título, sonho...)
   S.cemiterio = S.cemiterio.slice(0, 50);
   fila = [];
   return true;
@@ -1020,9 +1030,12 @@ function proximoModal() {
   const tit = String(m.titulo || '');
   const em = centro ? tit.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u) : null;
   box.classList.toggle('centro', centro);
-  box.innerHTML = `<div class="sheet${centro ? ' evento' : ''}" role="dialog" aria-modal="true" aria-labelledby="mTit">
+  // m.classe: estilo extra na folha (ex.: 'momento', 'capitulo'); some junto com o modal ao fechar
+  const classe = m.classe ? ' ' + String(m.classe).replace(/[^\w -]/g, '') : '';
+  box.innerHTML = `<div class="sheet${centro ? ' evento' : ''}${classe}" role="dialog" aria-modal="true" aria-labelledby="mTit">
     ${centro ? '' : '<div class="alca" aria-hidden="true"></div>'}
     ${em ? `<div class="ev-emoji" aria-hidden="true">${em[1]}</div>` : ''}
+    ${m.capitulo ? `<p class="cap-sub mini">${esc(m.capitulo)}</p>` : ''}
     <h2 id="mTit">${esc(em ? tit.slice(em[0].length) : tit)}</h2>
     ${m.html ? m.html : `<p>${esc(m.texto || '')}</p>`}
     <div class="opts">${(m.opcoes || [{ t: 'OK' }]).map((o, i) => `<button class="btn ${o.ruim ? 'danger' : i === 0 ? 'primary' : ''}" data-o="${i}" ${o.off ? 'disabled' : ''}>${esc(o.t)}</button>`).join('')}</div>
@@ -1179,13 +1192,71 @@ function candidatar(id) {
       p += 0.2;
     }
     if (!P(clamp(p * 100, 5, 95) / 100)) { mod({ feliz: -2 }); return `A vaga em ${emp.nome} ficou com outra pessoa.`; }
-    const [cargo, sal] = emp.cargos[0];
-    V.trab = { id, cargo, nivel: 0, salario: Math.round(sal * (1 + R(-5, 8) / 100)), anos: 0, anosCargo: 0, desemp: 55 };
+    const ent = nivelEntrada(emp);
+    const [cargo, sal] = emp.cargos[ent.nivel];
+    V.trab = { id, cargo, nivel: ent.nivel, salario: Math.round(sal * (1 + R(-5, 8) / 100)), anos: 0, anosCargo: 0, desemp: 55 };
     criarChefe(V.trab);
     V.aposentado = false;
     mod({ feliz: 8 });
-    return `💼 Você foi contratado(a) como ${cargo}! Salário: ${fmt(V.trab.salario)}/ano.`;
+    return `💼 Você foi contratado(a) como ${cargo}${ent.motivo ? ` (${ent.motivo})` : ''}! Salário: ${fmt(V.trab.salario)}/ano.`;
   });
+}
+
+// ---------- experiência profissional (V.exp guarda anos e maior nível de cada emprego, mesmo depois que ele acaba)
+// áreas: a 1ª é a área principal; as outras são afins (valem metade dos anos)
+const AREAS_EMP = {
+  lanche: ['atend'], loja: ['vendas', 'atend'], recepcao: ['atend'], oficina: ['mec'], entrega: ['rua'], policia: ['seg'],
+  professor: ['ped'], profpub: ['ped'], personal: ['edf'], enfermeiro: ['enf', 'saude'], medico: ['med', 'saude'], medsus: ['med', 'saude'],
+  dev: ['comp'], engenheiro: ['eng', 'mec'], advogado: ['dir'], anjud: ['dir'], delegado: ['dir', 'seg'], juiz: ['dir'], pf: ['seg'],
+  gestor: ['adm', 'vendas'], agadm: ['adm'], inss: ['adm'], auditor: ['adm'],
+};
+const ANOS_POR_NIVEL = 3.5;
+const ESTAGIO = /estagi|aprendiz|t[ée]cnico de enfermagem/i;
+
+function notarExp(t, contaAno = true) {
+  if (!t || !t.id) return;
+  if (!V.exp) V.exp = {};
+  const e = V.exp[t.id] || (V.exp[t.id] = { anos: 0, nivel: 0, ultimo: V.idade });
+  if (contaAno) e.anos = Math.max(e.anos + 1, t.anos || 0);
+  e.nivel = Math.max(e.nivel, t.nivel || 0);
+  e.ultimo = V.idade;
+}
+
+// Cargo de entrada numa vaga de EMPREGOS: { nivel, motivo } (concurso sempre entra no cargo inicial)
+function nivelEntrada(emp) {
+  const r = { nivel: 0, motivo: '' };
+  if (!emp || !emp.cargos || emp.cargos.length < 2 || CONCURSOS.includes(emp)) return r;
+  const topo = emp.cargos.length - 1;
+  const exp = (V && V.exp) || {};
+  const ja = exp[emp.id];
+  let teto = topo - 1;
+  // (a) já trabalhou aqui: volta no mesmo nível (um abaixo se ficou 8+ anos fora)
+  if (ja && ja.anos > 0) {
+    const fora = V.idade - (ja.ultimo || V.idade);
+    const n = Math.max(0, ja.nivel - (fora >= 8 ? 1 : 0));
+    if (ja.nivel >= topo && fora < 8) teto = topo;
+    if (n > r.nivel) { r.nivel = n; r.motivo = 'você já trabalhou aqui'; }
+  }
+  // (b) anos em empregos da mesma área (afins valem metade)
+  const minhas = AREAS_EMP[emp.id] || [];
+  let anosArea = 0;
+  for (const id in exp) {
+    if (id === emp.id || !minhas.length) continue;
+    const outras = AREAS_EMP[id] || [];
+    if (!outras.length) continue;
+    if (outras[0] === minhas[0]) anosArea += exp[id].anos;
+    else if (outras.some((a) => minhas.includes(a))) anosArea += exp[id].anos / 2;
+  }
+  if (ja && ja.anos > 0) anosArea += ja.anos;
+  const nArea = Math.floor(anosArea / ANOS_POR_NIVEL);
+  if (nArea > r.nivel) { r.nivel = nArea; r.motivo = ja && ja.anos > 0 ? 'você já trabalhou aqui' : 'pela sua experiência na área'; }
+  // (c) formado(a) no curso exigido não entra como estagiário(a)
+  if (r.nivel < 1 && emp.curso && V.edu.cursos.includes(emp.curso) && ESTAGIO.test(emp.cargos[0][0])) {
+    r.nivel = 1; r.motivo = `por ser formado(a) em ${cursoPorId(emp.curso).nome}`;
+  }
+  r.nivel = Math.max(0, Math.min(r.nivel, teto, topo));
+  if (!r.nivel) r.motivo = '';
+  return r;
 }
 
 function vestibular(id) {
@@ -1254,6 +1325,7 @@ function telaNova() {
     <img class="logo" src="icons/icon.svg" alt="" width="96" height="96">
     <h1>Outra Vida</h1>
     <p class="muted">Cada toque é um ano. Escolha bem: você só vive uma vez... por vez.</p>
+    ${hookHtml('topoNova')}
     <div class="card">
       <label>Quem você vai ser?</label>
       <div class="escolhas" id="sexo">
@@ -1315,6 +1387,7 @@ function telaVida() {
   </div>`;
   return `<section class="vida">
     ${perfil}
+    ${hookHtml('topoVida')}
     <h3 class="hoje">📖 Hoje</h3>
     <div id="log" class="log" aria-live="polite">${log}</div>
   </section>`;
@@ -1381,8 +1454,9 @@ function telaCarreira() {
     const ordem = [...abertas, ...vagas.filter((e) => requisitos(e).length)];
     h += `<details class="secao"${V.trab || V.edu.facul ? '' : ' open'}><summary><h3>📋 Vagas de emprego</h3><span class="mini">${abertas.length} ${abertas.length === 1 ? 'disponível' : 'disponíveis'}</span></summary><div class="list">${ordem.map((e) => {
       const falta = requisitos(e);
-      return `<div class="item ${falta.length ? 'off' : ''}"><div><b>${e.icone} ${e.cargos[0][0]}</b> <span class="mini">· ${e.nome}</span>
-        <div class="mini">${falta.length ? 'Precisa: ' + falta.join(', ') : `${fmt(e.cargos[0][1])}/ano · até ${e.cargos[e.cargos.length - 1][0]}`}</div></div>
+      const ent = nivelEntrada(e), [cEnt, sEnt] = e.cargos[ent.nivel];
+      return `<div class="item ${falta.length ? 'off' : ''}"><div><b>${e.icone} ${cEnt}</b> <span class="mini">· ${e.nome}</span>
+        <div class="mini">${falta.length ? 'Precisa: ' + falta.join(', ') : `${ent.nivel ? `entraria como ${cEnt} · ${ent.motivo} · ` : ''}${fmt(sEnt)}/ano · até ${e.cargos[e.cargos.length - 1][0]}`}</div></div>
         ${falta.length ? '' : `<button class="btn small" data-vaga="${e.id}">Candidatar</button>`}</div>`;
     }).join('')}</div></details>`;
   }
@@ -1808,30 +1882,11 @@ function hud() {
     const v = V.st[s.id], d = ant[s.id] === undefined ? 0 : v - ant[s.id];
     return `<span class="chip st-${s.id}${v < 30 ? ' baixo' : ''}" title="${s.nome}: ${v}%"><i>${s.icone}</i><span class="chip-bar"><span style="width:${clamp(v)}%"></span></span><b>${v}</b>${d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}</small>` : ''}</span>`;
   }).join('');
-  hudAuto();
 }
 
-// ---------- o tempo passando sozinho (▶ / ⏸, 1x · 2x · 4x)
+// ---------- o tempo passando sozinho: o controle fica em modulos/tempo.js (usa AUTO e autoPara)
 const AUTO = { on: false, vel: 1, t: 0 };
-const AUTO_MS = { 1: 3000, 2: 1500, 4: 750 };
-function hudAuto() {
-  const p = $('#playBtn'), v = $('#velBtn');
-  if (p) { p.textContent = AUTO.on ? '⏸' : '▶'; p.classList.toggle('on', AUTO.on); p.setAttribute('aria-label', AUTO.on ? 'Pausar o tempo' : 'Deixar o tempo passar'); }
-  if (v) v.textContent = `${AUTO.vel}x`;
-}
-function autoPara() { AUTO.on = false; clearInterval(AUTO.t); AUTO.t = 0; hudAuto(); }
-function autoLiga() {
-  if (!V || V.morto || modalAberto) return;
-  if (tab !== 'vida') { tab = 'vida'; render(); }
-  AUTO.on = true; clearInterval(AUTO.t);
-  AUTO.t = setInterval(autoTick, AUTO_MS[AUTO.vel]);
-  hudAuto();
-}
-function autoTick() {
-  if (!V || V.morto || modalAberto || tab !== 'vida') return autoPara();
-  envelhecer();
-  if (!V || V.morto || modalAberto) autoPara();
-}
+function autoPara() { AUTO.on = false; clearInterval(AUTO.t); AUTO.t = 0; }
 
 // ---------- sub-abas (pílulas) dentro de Carreira e Pessoas
 const SUB = { carreira: null, pessoas: null };
@@ -1858,8 +1913,6 @@ $$('.tabbar [data-tab]').forEach((b) => (b.onclick = () => { if (modalAberto) re
 $('#ageBtn').onclick = () => { if (tab !== 'vida') tab = 'vida'; envelhecer(); };
 $('#cfgBtn').onclick = () => { if (modalAberto) return; if (tab !== 'ajustes') abaAntes = tab === 'morte' ? 'vida' : tab; tab = 'ajustes'; render(); };
 if ($('#modeBtn')) $('#modeBtn').onclick = () => { S.settings.mode = S.settings.mode === 'light' ? 'dark' : 'light'; save(); applyTheme(); };
-if ($('#playBtn')) $('#playBtn').onclick = () => (AUTO.on ? autoPara() : autoLiga());
-if ($('#velBtn')) $('#velBtn').onclick = () => { AUTO.vel = AUTO.vel === 1 ? 2 : AUTO.vel === 2 ? 4 : 1; if (AUTO.on) { clearInterval(AUTO.t); AUTO.t = setInterval(autoTick, AUTO_MS[AUTO.vel]); } hudAuto(); };
 hook('init');
 if (V && V.morto) tab = 'morte';
 render();

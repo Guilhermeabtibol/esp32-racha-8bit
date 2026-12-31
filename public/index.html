@@ -30,8 +30,6 @@
       <small id="hRenda" class="renda"></small>
     </div>
     <div class="hud-data"><b id="hData"></b><small id="hIdade"></small></div>
-    <button id="playBtn" class="hud-btn play" aria-label="Deixar o tempo passar">▶</button>
-    <button id="velBtn" class="hud-btn vel" aria-label="Velocidade do tempo">1x</button>
     <button id="cfgBtn" class="icon-btn" aria-label="Ajustes">⚙️</button>
     <div id="hChips" class="chips" aria-label="Atributos"></div>
   </header>
@@ -41,7 +39,10 @@
   <nav class="tabbar hidden">
     <button data-tab="vida"><span>📖</span>Vida</button>
     <button data-tab="carreira"><span>💼</span>Carreira</button>
-    <button id="ageBtn" class="age" aria-label="Envelhecer um ano"><span>＋</span>1 ano</button>
+    <div class="tempo-grupo">
+      <button id="pularBtn" class="pular" aria-pressed="false" aria-label="Pular calmaria: o tempo corre sozinho até algo acontecer"><span>⏩</span><b class="pl-t">Pular</b></button>
+      <button id="ageBtn" class="age" aria-label="Envelhecer um ano"><span>＋</span>1 ano</button>
+    </div>
     <button data-tab="pessoas"><span>👪</span>Pessoas</button>
     <button data-tab="bens"><span>🏠</span>Bens</button>
     <button data-tab="fazer"><span>🎯</span>Fazer</button>
@@ -56,6 +57,10 @@
   <script src="modulos/familia.js"></script>
   <script src="modulos/financas.js"></script>
   <script src="modulos/jogo.js"></script>
+  <script src="modulos/destino.js"></script>
+  <script src="modulos/arcos.js"></script>
+  <script src="modulos/destino-ui.js"></script>
+  <script src="modulos/tempo.js"></script>
   <script src="app.js"></script>
   <script>
     // feedback visual ao tocar em "+1 ano"

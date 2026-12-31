@@ -257,7 +257,8 @@
           try { rodar(() => origCand(id)); } finally { bonusVaga = 0; }
           if (V.trab && V.trab !== antes && V.trab.id === id && !V.trab.publico) fila.push(negociacao(antes));
         };
-        abrirModal({ titulo: `💼 Vaga · ${emp.cargos[0][0]}`, texto: `${emp.nome}. Como você quer se candidatar?`,
+        const ent = typeof nivelEntrada === 'function' ? nivelEntrada(emp) : { nivel: 0, motivo: '' };
+        abrirModal({ titulo: `💼 Vaga · ${emp.cargos[ent.nivel][0]}`, texto: `${emp.nome}.${ent.nivel ? ` Você entraria como ${emp.cargos[ent.nivel][0]} (${ent.motivo}).` : ''} Como você quer se candidatar?`,
           opcoes: [
             { t: '🤝 Fazer a entrevista (3 perguntas)', f: () => { fila.push(entrevista(emp.nome, (pts) => {
               tentar(pts * 0.07);
