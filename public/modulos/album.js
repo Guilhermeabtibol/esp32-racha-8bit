@@ -187,24 +187,31 @@
   function renderCartao() {
     if (!V) return '';
     const pr = progresso();
-    return `<div class="card alb-cartao"><div class="row-between"><b>📸 Álbum da família</b><span class="mini">${pr.n} de ${pr.total}</span></div>
+    return `<section class="ov-card ovl2-card ovl2-anexo alb-cartao"><div class="row-between"><h3 class="ovl2-t">📸 Álbum da família</h3><span class="mini">${pr.n} de ${pr.total}</span></div>
       ${typeof barra === 'function' ? barra(Math.round((pr.n / pr.total) * 100), 'ok') : ''}
       <p class="mini">Os grandes momentos de todas as gerações${V.deus ? ' (vidas no Modo Deus não colam fotos)' : ''}.</p>
-      <button class="btn" data-alb-abrir="1">Abrir o álbum</button></div>`;
+      <button class="ov-bt" data-alb-abrir="1">📸 Abrir o álbum</button></section>`;
+  }
+  // cartão da grade da Família (L1)
+  function cartao() {
+    if (!V || !globalThis.OVUI) return '';
+    const pr = progresso();
+    return OVUI.cartao({ ic: '📸', tit: 'Álbum', sub: `${pr.n} de ${pr.total} momentos`, sec: 'familia', attrs: 'data-alb-abrir="1"' });
   }
   function renderAlbum() {
     if (!V) return '';
     const pr = progresso(), gs = geracoes(), a = A();
-    const leg = gs.length ? `<div class="list">${gs.map((g) => `<div class="item" style="border-left:6px solid ${g.cor}"><div><b>${esc(g.nome)}</b><div class="mini">${g.rotulo} · ${g.n} ${g.n === 1 ? 'momento' : 'momentos'}</div></div></div>`).join('')}</div>` : '';
+    const leg = gs.length ? `<div class="ov-lista alb-leg">${gs.map((g) => `<div class="ov-item"><span class="i-av alb-cor" style="--alb:${g.cor}" aria-hidden="true">📷</span><div class="i-c"><b>${esc(g.nome)}</b><span>${g.rotulo} · ${g.n} ${g.n === 1 ? 'momento' : 'momentos'}</span></div></div>`).join('')}</div>` : '';
     const grade = lista().map((m) => m.tem
-      ? `<div class="card alb-foto" style="border-left:6px solid ${m.cor}"><div class="row-between"><b>${m.ic} ${esc(m.t)}</b><span class="mini">${m.ano}</span></div>
-          <div class="mini">${esc(m.quem || '')} · ${m.idade} ${m.idade === 1 ? 'ano' : 'anos'} · ${m.geracao}ª geração</div></div>`
-      : `<div class="card alb-foto off" style="opacity:.45"><b>❔ ${esc(m.t)}</b><div class="mini">ainda não aconteceu</div></div>`).join('');
-    const ant = a.ant.length ? `<details class="secao"><summary><h3>📚 Álbuns de outras famílias</h3><span class="mini">${a.ant.length}</span></summary><div class="list">${a.ant.map((f) => `<div class="item"><div><b>Família ${esc(f.sob || '')}</b><div class="mini">${f.n} de ${TOTAL} momentos${f.fim ? ` · até ${f.fim}` : ''}</div></div></div>`).join('')}</div></details>` : '';
-    return `<section class="alb"><button class="btn" data-alb-voltar="1">‹ Voltar</button>
-      <h3>📸 Álbum da família ${esc(a.sob || V.sobrenome)}</h3>
-      <div class="card"><div class="row-between"><span>Momentos colecionados</span><b>${pr.n} de ${pr.total}</b></div>${typeof barra === 'function' ? barra(Math.round((pr.n / pr.total) * 100), 'ok') : ''}</div>
-      ${leg}<div class="alb-grade">${grade}</div>${ant}</section>`;
+      ? `<div class="ov-card alb-foto" style="--alb:${m.cor}"><span class="alb-ic" aria-hidden="true">${m.ic}</span><b>${esc(m.t)}</b>
+          <span class="mini">${m.ano} · ${esc(m.quem || '')} · ${m.idade} ${m.idade === 1 ? 'ano' : 'anos'} · ${m.geracao}ª geração</span></div>`
+      : `<div class="ov-card alb-foto off"><span class="alb-ic" aria-hidden="true">❔</span><b>${esc(m.t)}</b><span class="mini">🔒 ainda não aconteceu</span></div>`).join('');
+    const ant = a.ant.length ? `<details class="secao ov-card ovl2-det"><summary><h3>📚 Álbuns de outras famílias</h3><span class="mini">${a.ant.length}</span></summary><div class="list">${a.ant.map((f) => `<div class="item"><div><b>Família ${esc(f.sob || '')}</b><div class="mini">${f.n} de ${TOTAL} momentos${f.fim ? ` · até ${f.fim}` : ''}</div></div></div>`).join('')}</div></details>` : '';
+    const p = Math.round((pr.n / pr.total) * 100);
+    const hero = globalThis.OVUI ? OVUI.hero({ sec: 'familia', voltar: { attr: 'data-alb-voltar="1"', rot: 'Voltar' }, titulo: `📸 Álbum da família ${esc(a.sob || V.sobrenome)}`, sub: `${pr.n} de ${pr.total} momentos colecionados · ${p}%`,
+      linha2: `<div class="ov-barra ovl2-barra"><div class="b-t" role="meter" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Momentos colecionados"><i style="width:${p}%"></i></div></div>` }) : '';
+    return `<section class="alb ovl2-tela" data-sec="familia">${hero}<div class="ov-corpo ovl2-corpo">
+      ${leg}<div class="alb-grade">${grade}</div>${ant}<button class="ov-bt" data-alb-voltar="1">‹ Voltar</button></div></section>`;
   }
 
   let volta = 'pessoas';
@@ -222,7 +229,7 @@
     lista, progresso, geracoes,
     familias: () => A().ant.map((f) => ({ sobrenome: f.sob, n: f.n, fim: f.fim })),
     marcar: (id) => (podeColar() ? colar(id) : false),
-    abrir, renderAlbum, renderCartao, total: TOTAL,
+    abrir, renderAlbum, renderCartao, cartao, total: TOTAL,
   };
 
   MODULOS.push({

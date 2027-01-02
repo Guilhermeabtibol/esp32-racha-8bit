@@ -131,16 +131,16 @@
   // =====================================================================
   function renderSecao() {
     const b = temBackup();
-    return `<h3>💾 Backup do save</h3><div class="card bk-card">
+    return `<section class="ov-card ovl2-card ovl2-anexo bk-card"><h3 class="ovl2-t">💾 Backup do save</h3>
       <p class="mini">Guarde o seu progresso fora do aparelho ou leve para outro celular.</p>
       <button class="btn" data-bk="baixar">⬇️ Baixar save (.json)</button>
       <label class="btn file">⬆️ Importar arquivo<input type="file" id="bkArquivo" accept="application/json,.json" hidden></label>
       <button class="btn" data-bk="copiar">📋 Copiar como código</button>
       <details><summary class="mini">Colar um código de save</summary>
-        <textarea id="bkColar" rows="3" style="width:100%;font-size:11px" placeholder="OVS1.…" autocomplete="off" spellcheck="false"></textarea>
+        <textarea id="bkColar" class="ovl2-cod" rows="3" aria-label="Código de save" placeholder="OVS1.…" autocomplete="off" spellcheck="false"></textarea>
         <button class="btn" data-bk="colar">Importar código</button></details>
       ${b ? `<button class="btn" data-bk="restaurar">↩️ Voltar ao save de antes da importação (${esc(new Date(b.em).toLocaleDateString('pt-BR'))}: ${esc(b.resumo.vida)})</button>` : ''}
-    </div>`;
+    </section>`;
   }
 
   function lerArquivo(f) {

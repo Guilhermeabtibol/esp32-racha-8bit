@@ -1,0 +1,178 @@
+/* =====================================================================
+   Outra Vida · tokens do sistema de design "cartões" (docs/design/sistema.md)
+   Camada DERIVADA: fica depois dos blocos de tema de public/styles.css e
+   usa as variáveis que já existem (--bg, --surface, --text, --muted, --line,
+   --primary, --accent, --ok, --warn, --bad, --radius, --bw, --shadow...).
+   Cópia de docs/design/tokens.css (front-L1). Ajustes feitos aqui, todos
+   marcados com "L1:" (o designer pode trazer de volta para docs/design):
+     · --hero-pad-top (safe-area do celular em cima do hero)
+     · --tabbar-total (altura da tabbar com a safe-area, para o rodapé fixo)
+     · no Minimalista, o 8-Bit e o Petróleo/Padrão nada mudou de cor
+   Contraste de todos os pares fundo/texto conferido (AA, >= 4,5:1), inclusive
+   o texto secundário do hero (--hero-ink-2, 86% do texto).
+   ===================================================================== */
+
+/* ---------- comum a todos os temas ---------- */
+:root {
+  /* espaços (escala de 4) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;
+  /* tipografia */
+  --fs-num: 28px;      /* número grande do hero (R$ 42.000) */
+  --fs-h1: 20px;       /* título do hero */
+  --fs-h2: 17px;       /* título de cartão de destaque / folha */
+  --fs-card: 15px;     /* título de cartão da grade e de item */
+  --fs-body: 15px;
+  --fs-sub: 12.5px;    /* subtítulo de estado, legenda */
+  --fs-label: 11.5px;  /* rótulos de barra, tabbar */
+  --fw-forte: 800;
+  /* medidas */
+  --tap: 44px;                 /* alvo de toque mínimo */
+  --tela-pad: 14px;            /* margem lateral do conteúdo */
+  --card-radius: var(--radius);
+  --card-radius-sm: var(--radius-sm);
+  --card-pad: 14px;
+  --card-gap: 10px;
+  --card-min-h: 96px;          /* cartão da grade */
+  --icon-box: 36px;            /* quadradinho do ícone no cartão */
+  --hero-radius: 26px;         /* cantos de baixo do hero */
+  --hero-pad: 16px;
+  --tabbar-h: 60px;            /* sem a safe-area */
+  --age-size: 62px;            /* botão +1 ano */
+  --barra-h: 8px;
+  /* atributos: pixel e minimal não tinham --c-*; ficam com reserva */
+  --st-feliz: var(--c-feliz, var(--warn));
+  --st-saude: var(--c-saude, var(--bad));
+  --st-intel: var(--c-intel, var(--accent));
+  --st-beleza: var(--c-beleza, var(--primary));
+  /* L1: */
+  --hero-pad-top: calc(env(safe-area-inset-top) + 10px);
+  --tabbar-total: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+}
+
+/* ---------- Petróleo (tema inicial) ---------- */
+[data-theme="petroleo"][data-mode="dark"] {
+  --sec-inicio: #123c3a;   --on-sec-inicio: #ffffff;
+  --sec-carreira: #1d4f73; --on-sec-carreira: #ffffff;
+  --sec-financas: #1f4aa8; --on-sec-financas: #ffffff;
+  --sec-familia: #ff9166;  --on-sec-familia: #1a0c07;
+  --sec-fazer: #5a3f9c;    --on-sec-fazer: #ffffff;
+  --sec-ajustes: #22383a;  --on-sec-ajustes: #e8f1ef;
+  --sec-memoria: #1a2224;  --on-sec-memoria: #e8f1ef;
+  --destaque-bg: #ffa36c;  --on-destaque: #1a0c07;
+  --destaque-btn: #0e1a1b; --on-destaque-btn: #ffffff;
+  --dica-bg: #081213;      --on-dica: #e8f1ef;
+  --hero-deco: radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.10), transparent 60%);
+}
+[data-theme="petroleo"][data-mode="light"] {
+  --sec-inicio: #155a50;   --on-sec-inicio: #ffffff;
+  --sec-carreira: #1d5f8f; --on-sec-carreira: #ffffff;
+  --sec-financas: #1e4fae; --on-sec-financas: #ffffff;
+  --sec-familia: #f59a6e;  --on-sec-familia: #1a0c07;
+  --sec-fazer: #6446b8;    --on-sec-fazer: #ffffff;
+  --sec-ajustes: #3f5451;  --on-sec-ajustes: #ffffff;
+  --sec-memoria: #26302f;  --on-sec-memoria: #ffffff;
+  --destaque-bg: #f7a072;  --on-destaque: #1a0c07;
+  --destaque-btn: #142422; --on-destaque-btn: #ffffff;
+  --dica-bg: #142422;      --on-dica: #ffffff;
+  --hero-deco: radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.14), transparent 60%);
+}
+
+/* ---------- Padrão (o mais próximo do conceito) ---------- */
+[data-theme="padrao"][data-mode="light"] {
+  --sec-inicio: #16233f;   --on-sec-inicio: #ffffff;
+  --sec-carreira: #0d6b63; --on-sec-carreira: #ffffff;
+  --sec-financas: #1d4ed8; --on-sec-financas: #ffffff;
+  --sec-familia: #f4a261;  --on-sec-familia: #1d2433;
+  --sec-fazer: #6d28d9;    --on-sec-fazer: #ffffff;
+  --sec-ajustes: #475569;  --on-sec-ajustes: #ffffff;
+  --sec-memoria: #2b2d3a;  --on-sec-memoria: #ffffff;
+  --destaque-bg: #f6a35c;  --on-destaque: #1d2433;
+  --destaque-btn: #16233f; --on-destaque-btn: #ffffff;
+  --dica-bg: #16233f;      --on-dica: #ffffff;
+  --hero-deco: radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.12), transparent 60%);
+}
+[data-theme="padrao"][data-mode="dark"] {
+  --sec-inicio: #1b2a4a;   --on-sec-inicio: #ffffff;
+  --sec-carreira: #115e59; --on-sec-carreira: #ffffff;
+  --sec-financas: #1e40af; --on-sec-financas: #ffffff;
+  --sec-familia: #e8924f;  --on-sec-familia: #1a1208;
+  --sec-fazer: #5b21b6;    --on-sec-fazer: #ffffff;
+  --sec-ajustes: #334155;  --on-sec-ajustes: #ffffff;
+  --sec-memoria: #1c2030;  --on-sec-memoria: #edf1f7;
+  --destaque-bg: #e8924f;  --on-destaque: #1a1208;
+  --destaque-btn: #10151f; --on-destaque-btn: #ffffff;
+  --dica-bg: #0b1020;      --on-dica: #edf1f7;
+  --hero-deco: radial-gradient(120% 90% at 100% 0%, rgba(255,255,255,.08), transparent 60%);
+}
+:is([data-theme="padrao"], [data-theme="petroleo"]) { --hero-radius: 26px; }
+
+/* ---------- 8-Bit (continua sendo opção) ---------- */
+[data-theme="pixel"][data-mode="dark"] {
+  --sec-inicio: #2c2658;   --on-sec-inicio: #f4f0ff;
+  --sec-carreira: #2f4fc0; --on-sec-carreira: #ffffff;
+  --sec-financas: #13673d; --on-sec-financas: #ffffff;
+  --sec-familia: #ff6b86;  --on-sec-familia: #14112b;
+  --sec-fazer: #6a3fc4;    --on-sec-fazer: #ffffff;
+  --sec-ajustes: #3a3470;  --on-sec-ajustes: #f4f0ff;
+  --sec-memoria: #1b1739;  --on-sec-memoria: #f4f0ff;
+  --destaque-bg: #ffcc33;  --on-destaque: #14112b;
+  --destaque-btn: #14112b; --on-destaque-btn: #ffcc33;
+  --dica-bg: #000000;      --on-dica: #f4f0ff;
+  --c-feliz: #ffcc33; --c-saude: #ff6b86; --c-intel: #5ec8f2; --c-beleza: #d68cff;
+}
+[data-theme="pixel"][data-mode="light"] {
+  --sec-inicio: #24203f;   --on-sec-inicio: #fdf6e3;
+  --sec-carreira: #1f5fd1; --on-sec-carreira: #ffffff;
+  --sec-financas: #0f6b3a; --on-sec-financas: #ffffff;
+  --sec-familia: #b8213f;  --on-sec-familia: #ffffff;
+  --sec-fazer: #6b3fc4;    --on-sec-fazer: #ffffff;
+  --sec-ajustes: #5d5880;  --on-sec-ajustes: #ffffff;
+  --sec-memoria: #24203f;  --on-sec-memoria: #fdf6e3;
+  --destaque-bg: #f4c95d;  --on-destaque: #24203f;
+  --destaque-btn: #24203f; --on-destaque-btn: #ffffff;
+  --dica-bg: #24203f;      --on-dica: #fdf6e3;
+  --c-feliz: #c98a00; --c-saude: #c4213f; --c-intel: #1f5fd1; --c-beleza: #9a3fc4;
+}
+[data-theme="pixel"] {
+  --hero-radius: 0; --card-radius: 0; --card-radius-sm: 0; --barra-h: 10px;
+  --hero-deco: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1px) 0 0 / 8px 8px;
+}
+
+/* ---------- Minimalista: sem cor por assunto; ícone + título identificam ---------- */
+[data-theme="minimal"][data-mode="dark"] {
+  --sec-inicio: #161616; --sec-carreira: #161616; --sec-financas: #161616; --sec-familia: #161616;
+  --sec-fazer: #161616; --sec-ajustes: #161616; --sec-memoria: #161616;
+  --on-sec-inicio: #ededed; --on-sec-carreira: #ededed; --on-sec-financas: #ededed; --on-sec-familia: #ededed;
+  --on-sec-fazer: #ededed; --on-sec-ajustes: #ededed; --on-sec-memoria: #ededed;
+  --destaque-bg: #ededed;  --on-destaque: #0a0a0a;
+  --destaque-btn: #0a0a0a; --on-destaque-btn: #ededed;
+  --dica-bg: #1f1f1f;      --on-dica: #ededed;
+}
+[data-theme="minimal"][data-mode="light"] {
+  --sec-inicio: #f4f4f4; --sec-carreira: #f4f4f4; --sec-financas: #f4f4f4; --sec-familia: #f4f4f4;
+  --sec-fazer: #f4f4f4; --sec-ajustes: #f4f4f4; --sec-memoria: #f4f4f4;
+  --on-sec-inicio: #111111; --on-sec-carreira: #111111; --on-sec-financas: #111111; --on-sec-familia: #111111;
+  --on-sec-fazer: #111111; --on-sec-ajustes: #111111; --on-sec-memoria: #111111;
+  --destaque-bg: #111111;  --on-destaque: #ffffff;
+  --destaque-btn: #ffffff; --on-destaque-btn: #111111;
+  --dica-bg: #f4f4f4;      --on-dica: #111111;
+}
+[data-theme="minimal"] { --hero-radius: 0; --hero-deco: none; }
+
+/* ---------- a tela diz qual é o assunto: <section class="tela" data-sec="financas"> ---------- */
+[data-sec] { --hero-bg: var(--sec-inicio); --hero-ink: var(--on-sec-inicio); }
+[data-sec="carreira"] { --hero-bg: var(--sec-carreira); --hero-ink: var(--on-sec-carreira); }
+[data-sec="financas"] { --hero-bg: var(--sec-financas); --hero-ink: var(--on-sec-financas); }
+[data-sec="familia"]  { --hero-bg: var(--sec-familia);  --hero-ink: var(--on-sec-familia); }
+[data-sec="fazer"]    { --hero-bg: var(--sec-fazer);    --hero-ink: var(--on-sec-fazer); }
+[data-sec="ajustes"]  { --hero-bg: var(--sec-ajustes);  --hero-ink: var(--on-sec-ajustes); }
+[data-sec="memoria"]  { --hero-bg: var(--sec-memoria);  --hero-ink: var(--on-sec-memoria); }
+[data-sec] {
+  --hero-ink-2: color-mix(in srgb, var(--hero-ink) 86%, var(--hero-bg));   /* subtítulos no hero */
+  --hero-track: color-mix(in srgb, var(--hero-ink) 22%, var(--hero-bg));   /* trilho das barras no hero */
+  --sec-cor: var(--hero-bg);                                              /* cor do assunto fora do hero */
+  --sec-tint: color-mix(in srgb, var(--hero-bg) 14%, var(--surface));     /* fundo do ícone no cartão */
+}
+/* no minimalista o "tint" do ícone vira cinza neutro */
+[data-theme="minimal"] [data-sec] { --sec-tint: var(--surface-2); --sec-cor: var(--text); }
+

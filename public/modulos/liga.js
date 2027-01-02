@@ -237,26 +237,26 @@
     // mostra o topo, a vizinhança do jogador e o fim (sem rolar 20 linhas)
     const mostrar = new Set([0, 1, 2, eu.pos - 2, eu.pos - 1, eu.pos, N - DESCE, N - 1]);
     let antes = -1;
-    return `<div class="list lg-tabela">${t.map((x, i) => {
+    return `<div class="ov-lista lg-tabela">${t.map((x, i) => {
       if (!mostrar.has(i)) return '';
       const gap = antes >= 0 && i - antes > 1 ? '<div class="mini center">⋯</div>' : '';
       antes = i;
       const z = x.zona === 'sobe' ? ' ⬆️' : x.zona === 'desce' ? ' ⬇️' : '';
-      return `${gap}<div class="item${x.voce ? ' sel' : ''}"><div class="grow"><b>${x.pos}º ${x.ic} ${esc(x.nome)}${z}</b></div><b>${x.pts}</b></div>`;
+      return `${gap}<div class="ov-item lg-linha${x.voce ? ' sel' : ''}"><div class="i-c"><b>${x.pos}º ${x.ic} ${esc(x.nome)}${x.voce ? ' · você' : ''}${z}</b></div><b class="i-fim">${x.pts} pts</b></div>`;
     }).join('')}</div>`;
   }
   function renderBaus() {
     const l = est();
     if (!l.baus.length) return '';
-    return `<p class="mini">Baús ganhos:</p><div class="list">${l.baus.map((b) => `<div class="item"><div><b>${BAUS[b.tipo].ic} ${BAUS[b.tipo].nome}</b><div class="mini">semana ${esc(b.semana.slice(-2))}</div></div>
-      <button class="btn small" data-lg-bau="${esc(b.id)}">Abrir</button></div>`).join('')}</div>`;
+    return `<p class="mini">Baús ganhos:</p><div class="ov-lista">${l.baus.map((b) => `<div class="ov-item"><span class="i-av" aria-hidden="true">${BAUS[b.tipo].ic}</span><div class="i-c"><b>${BAUS[b.tipo].nome}</b><span>semana ${esc(b.semana.slice(-2))}</span></div>
+      <button class="i-bt" data-lg-bau="${esc(b.id)}">Abrir</button></div>`).join('')}</div>`;
   }
   function renderSecao() {
     checar();
     const m = minha(), l = est();
     const vale = pontuaVida() ? '' : `<p class="mini">${V && V.deus ? 'Vidas no Modo Deus' : V && V.diaria ? 'A Vida do Dia' : 'Sem vida em andamento:'} não pontua${V && (V.deus || V.diaria) ? 'm' : ''} na liga.</p>`;
     const fim = (() => { const f = fracSemana(); const d = Math.ceil(7 * (1 - f)); return d <= 1 ? 'fecha hoje à meia-noite' : `fecha em ${d} dias`; })();
-    return `<h3>🏆 Liga do Bairro</h3><div class="card lg-card">
+    return `<section class="ov-card ovl2-card lg-card"><h3 class="ovl2-t">🏆 Liga do Bairro</h3>
       <div class="row-between"><b>${m.div.ic} ${m.div.nome}</b><span class="mini">semana ${esc(m.semana.slice(-2))} · ${fim}</span></div>
       <p class="mini">Você: ${m.pos}º com ${m.pts} pontos${m.faltam.subir ? ` · faltam ${m.faltam.subir} para subir` : ''}${m.faltam.cair ? ` · ${m.faltam.cair} para sair da zona de queda` : ''}.
         Esta semana: ${m.stats.anos} anos vividos, ${m.stats.momentos} momentos, ${m.stats.metas} metas.</p>
@@ -266,11 +266,19 @@
       <details><summary class="mini">Como pontuar</summary><p class="mini">+5 por ano vivido, momentos marcantes valem mais (peso × 4), meta da década cumprida +25 e até +15 quando o patrimônio cresce no ano.
         Os ${SOBE} primeiros sobem, os ${DESCE} últimos descem. 1º ganha baú de ouro, 2º a 5º prata, 6º a 10º bronze.</p>
         ${l.hist.length ? `<p class="mini">Últimas semanas: ${l.hist.slice(0, 5).map((h) => `${DIVS[h.div].ic} ${h.pos}º`).join(' · ')}</p>` : ''}</details>
-    </div>`;
+    </section>`;
+  }
+
+  // cartão da grade do Início (L1): divisão e posição; toque abre a tela social
+  function renderCartao() {
+    if (!V || V.morto || !globalThis.OVUI) return '';
+    const m = minha();
+    if (!m) return '';
+    return OVUI.cartao({ ic: m.div.ic, tit: 'Liga', sub: `${esc(m.div.nome)} · ${m.pos}º lugar`, val: `${m.pts} pts`, sec: 'inicio', attrs: 'data-pr="social"', rot: `Liga: ${m.div.nome}, ${m.pos}º lugar com ${m.pts} pontos` });
   }
 
   globalThis.LIGA = {
-    agora: null, DIVS, BAUS, semanaAtual, semanaDe, checar, fechar, minha, tabela, pontuaVida, resumo,
+    renderCartao, agora: null, DIVS, BAUS, semanaAtual, semanaDe, checar, fechar, minha, tabela, pontuaVida, resumo,
     baus: () => est().baus.map((b) => ({ id: b.id, tipo: b.tipo, ...BAUS[b.tipo] })), abrirBau,
     historico: () => est().hist.slice(), rivais, renderSecao, renderTabela, renderBaus,
   };

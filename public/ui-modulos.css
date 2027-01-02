@@ -1,0 +1,265 @@
+/* =====================================================================
+   Outra Vida · estilos dos módulos do front-L2 no sistema "cartões"
+   (balanco-ui, fase4-ui, destino-ui, lendas-ui, palco-ui, deus-ui e o
+   desenho de liga, presente, amigos, backup, temporeal, luxo, leiloes,
+   album). Carrega DEPOIS de styles.css, investir.css e tokens.css.
+   Só tokens: funciona em petroleo, padrao, pixel e minimal, claro e escuro.
+   Os estilos antigos desses módulos continuam em styles.css (do L1); onde
+   eles atrapalham, este arquivo sobrescreve (marcado com "sobrescreve").
+   Prefixo das classes novas: ovl2-.
+   ===================================================================== */
+
+/* ---------- peças comuns ---------- */
+.ovl2-tela { max-width: none !important; margin: 0 !important; padding: 0 !important; }   /* sobrescreve main > section */
+.ovl2-tela > .ov-corpo { max-width: 640px; margin: 0 auto; }
+.ovl2-t { margin: 0 0 8px !important; font-size: var(--fs-card) !important; font-weight: var(--fw-forte) !important; color: var(--text) !important;
+  text-transform: none !important; letter-spacing: 0 !important; display: flex; align-items: center; gap: 6px; }
+.ovl2-p { margin: 0 0 8px; line-height: 1.45; }
+.ovl2-card > p:last-child, .ovl2-card > .mini:last-child { margin-bottom: 0; }
+.ovl2-card p { margin: 0 0 8px; }
+.ovl2-card .row-between { min-height: 32px; }
+.ovl2-leg { margin: 6px 0 0; font-size: 12.5px; opacity: .92; }
+.ovl2-anexo { display: flex; flex-direction: column; gap: var(--card-gap); }
+.ovl2-anexo > h3:first-child { margin-top: 4px; }
+.ovl2-grande { width: 100%; min-height: 54px !important; font-size: 16px !important; }
+.ovl2-bts { margin-top: 8px; }
+.ovl2-bts > :only-child, .ovl2-bts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ovl2-cod { width: 100%; font: 12px/1.4 ui-monospace, monospace; padding: 8px 10px; border-radius: var(--card-radius-sm);
+  border: var(--bw) solid var(--line); background: var(--field-bg); color: var(--text); resize: vertical; }
+
+/* linha de lista que é um botão inteiro (ov-item como <button>) */
+button.ov-item.ovl2-linha-bt { width: 100%; font: inherit; color: var(--text); text-align: left; background: none; border: 0;
+  border-top: 1px solid var(--line); cursor: pointer; }
+button.ov-item.ovl2-linha-bt:first-child { border-top: 0; }
+.ov-item .i-c > span { display: block; }
+.ov-item .i-c > span.dv-cap, .ov-item .i-c > span.ld-gens { display: flex; }
+
+/* chave-valor */
+.ovl2-ficha .kv, .ovl2-kvs .kv, .iv-fin .kv { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  min-height: 40px; border-top: 1px solid var(--line); font-size: 14px; }
+.ovl2-ficha .kv:first-child, .ovl2-kvs .kv:first-child, .iv-fin .ov-card > .kv:first-child { border-top: 0; }
+.ovl2-ficha .kv b, .ovl2-kvs .kv b, .iv-fin .kv b { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* details como cartão: summary de 56px */
+details.ovl2-det { margin: 0 !important; padding: 0 var(--card-pad) !important; }
+details.ovl2-det > summary { min-height: 56px; display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+details.ovl2-det > summary::-webkit-details-marker { display: none; }
+details.ovl2-det > summary::after { content: '›'; width: 24px; text-align: center; margin-left: auto; font-size: 22px; color: var(--muted); transition: transform .15s; }
+details.ovl2-det:not([open]) > summary::after { transform: none; }   /* sobrescreve o ▾ girado de details.secao (styles.css) */
+details.ovl2-det[open] > summary::after { transform: rotate(90deg); }
+details.ovl2-det > summary h3 { margin: 0 !important; font-size: var(--fs-card) !important; text-transform: none !important; letter-spacing: 0 !important;
+  color: var(--text) !important; font-weight: var(--fw-forte) !important; }
+details.ovl2-det > summary .mini { margin-left: auto; text-align: right; }
+details.ovl2-det > summary .mini + ::after { margin-left: 4px; }
+details.ovl2-det[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+details.ovl2-det > :last-child { padding-bottom: var(--card-pad); }
+/* a lista de dentro das lojas: linhas separadas por filete, sem um cartão por linha */
+details.ovl2-det > .list, .ovl2-lista { gap: 0 !important; }
+details.ovl2-det > .list > .item, .ovl2-lista > .item { box-shadow: none !important; border: 0 !important; border-top: 1px solid var(--line) !important;
+  border-radius: 0 !important; background: none !important; margin: 0 !important; padding: 10px 0 !important; min-height: 60px; }
+details.ovl2-det > .list > .item:first-child, .ovl2-lista > .item:first-child { border-top: 0 !important; }
+details.ovl2-det .item.off { opacity: .62; }
+.lx-falta { display: block; font-weight: 800; color: var(--warn) !important; }
+.lx-falta::before { content: '! '; }
+
+/* folha (modal) com faixa de 8px na cor do assunto */
+#modal .sheet.ovl2-folha { position: relative; overflow-x: hidden; }
+#modal .sheet.ovl2-folha::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--faixa, var(--line)); }
+#modal .sheet.ovl2-folha.fin { --faixa: var(--sec-financas); }
+#modal .sheet.ovl2-folha.ini { --faixa: var(--sec-inicio); }
+#modal .sheet.ovl2-folha.fam { --faixa: var(--sec-familia); }
+[data-theme="minimal"] #modal .sheet.ovl2-folha::before { background: var(--text); }
+.ovl2-kvs { margin-bottom: 10px; }
+
+/* ---------- 📒 balanço: cartão e dashboard (balanco-ui) ---------- */
+.bl-card { margin: 0 !important; }
+.bl-card .bl-tit { margin-bottom: 4px; }
+.bl-card .bl-abrir { width: 100%; margin-top: 10px; }
+.bl-dica-c b { font-size: var(--fs-card); }
+.bl-dash { display: flex; flex-direction: column; gap: var(--card-gap); }
+.bl-dash .sub-abas.bl-pils { margin: 0; padding: 2px 0; -webkit-mask-image: none; mask-image: none; flex-wrap: wrap; }   /* 3 pílulas cabem: sem o degradê de rolagem, que cortava a 1ª */
+.bl-dash .bl-pil { min-height: var(--tap); }
+.bl-dash .bl-rot { margin: 0 !important; }
+.bl-dash .bl-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 !important; }
+.bl-dash .bl-kpi { background: var(--surface-2); border-radius: var(--card-radius-sm); padding: 10px 12px; border: var(--bw) solid var(--line); }
+:is([data-theme="padrao"], [data-theme="petroleo"]) .bl-dash .bl-kpi { border-color: transparent; }
+.bl-dash .bl-kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.bl-dash .bl-kpi small { color: var(--muted); font-size: var(--fs-label); }
+.bl-dash .bl-h { margin: 6px 2px -4px !important; font-size: 13px !important; text-transform: none !important; letter-spacing: 0 !important; color: var(--text) !important;
+  display: flex; justify-content: space-between; align-items: baseline; }
+.bl-dash .card, .bl-dash .bl-graf, .bl-dash .bl-cats, .bl-dash .bl-tab {
+  background: var(--surface-2); border: var(--bw) solid var(--line); border-radius: var(--card-radius); box-shadow: none !important; padding: 12px; margin: 0 !important; }
+:is([data-theme="padrao"], [data-theme="petroleo"]) :is(.bl-dash .card, .bl-dash .bl-graf, .bl-dash .bl-cats, .bl-dash .bl-tab) { border-color: transparent; }
+.bl-dash .bl-graf figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; }
+.bl-dash .bl-tab > summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+.bl-dash .list { gap: 0; }
+.bl-dash .list > .item { box-shadow: none; border-radius: 0; border: 0; border-top: 1px solid var(--line); background: none; margin: 0; }
+.bl-dash .list > .item:first-child { border-top: 0; }
+.bl-dash .btn.small { min-height: var(--tap); }
+.bl-folha .bl-dash .ov-dica p { margin: 0; }
+
+/* ---------- 📜 testamento (fase4-ui) como checklist ---------- */
+.tm-check { margin: 0 !important; }
+.tm-check.bloq { background: var(--surface-2); box-shadow: none; }
+.tm-check.bloq > p { margin: 4px 0 0; }
+.tm-det > summary { list-style: none; display: flex; align-items: center; justify-content: center; width: 100%; cursor: pointer; }
+.tm-det > summary::-webkit-details-marker { display: none; }
+.tm-det[open] > summary { margin-bottom: 12px; }
+.tm-det .f4-corpo { display: flex; flex-direction: column; gap: 10px; }
+.tm-det .tm-salvar { width: 100%; }
+.f4-bens { margin: 0; }
+.f4-sec .ov-lista { box-shadow: none; }
+.f4-aportes { display: flex; flex-wrap: wrap; gap: 8px; }
+.f4-aportes .btn { min-height: var(--tap); }
+
+/* ---------- 🧭 painel Agora (destino-ui): topo da grade ou folha ---------- */
+.ag-folha { display: flex; flex-direction: column; gap: var(--card-gap); text-align: left; }
+.ag-folha .ov-card { box-shadow: none; background: var(--surface-2); }
+.ag-s-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ag-s-topo .c-ic { width: var(--icon-box); height: var(--icon-box); border-radius: 10px; display: grid; place-items: center; font-size: 20px; background: var(--sec-tint, var(--surface)); }
+.ag-s-topo .grow { display: flex; flex-direction: column; min-width: 0; }
+.ag-s-pct { font-size: 18px; font-variant-numeric: tabular-nums; }
+.ag-folha .dv-marcos { margin-top: 10px; }
+.ag-metas > * + * { margin-top: 10px; }
+.ag-folha .pm-bloco, .ag-folha .rd-card { margin: 0; }
+
+/* ---------- 🌅 Vida do Dia como destaque (sobrescreve .vd-card antigo) ---------- */
+.ov-destaque.vd-card { display: block; border: 0; background: var(--destaque-bg); color: var(--on-destaque); }
+[data-theme="pixel"] .ov-destaque.vd-card { border: 2px solid var(--ink); }
+.ov-destaque.vd-card .vd-quem { margin: 6px 0 8px; }
+.ov-destaque.vd-card .vd-av { background: color-mix(in srgb, var(--on-destaque) 12%, var(--destaque-bg)); box-shadow: none; }
+.ov-destaque.vd-card h2 { margin: 0; overflow-wrap: anywhere; }
+.ov-destaque.vd-card .vd-hoje { font-size: var(--fs-sub); opacity: .9; }
+.ov-destaque.vd-card .vd-melhor { display: block; background: none; padding: 0; margin: 0 0 10px; font-size: 14px; }
+.ov-destaque.vd-card .vd-jogar { background: var(--destaque-btn); color: var(--on-destaque-btn); border: 0; }
+.d-bts.um { grid-template-columns: 1fr !important; }
+.ovl2-nova { display: flex; flex-direction: column; gap: var(--card-gap); margin: 0 0 var(--card-gap); }
+.ovl2-nova .dv-recorde { margin: 0; }
+.ovl2-link { display: flex !important; align-items: center; gap: 10px; width: 100%; min-height: 56px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.ovl2-link b { flex: 1; }
+.ovl2-link .chev { font-size: 22px; color: var(--muted); }
+
+/* ---------- 🪦 tela de morte (destino-ui): hero "memória" com lápide de CSS ---------- */
+.ovl2-lapide { text-align: center; padding-bottom: 24px !important; }
+.ovl2-lapide .l-pedra { width: 120px; height: 140px; margin: 4px auto 10px; border-radius: 60px 60px 10px 10px; display: grid; place-items: center; font-size: 44px;
+  background: color-mix(in srgb, var(--hero-ink) 14%, var(--hero-bg)); }
+[data-theme="pixel"] .ovl2-lapide .l-pedra { border-radius: 0; border: 2px solid var(--hero-ink); }
+.ovl2-lapide .h-rot { display: block; font-size: var(--fs-label); letter-spacing: .25em; text-transform: uppercase; color: var(--hero-ink-2); font-weight: 800; }
+.ovl2-lapide h1 { margin: 4px 0 2px; font-size: 24px; line-height: 1.2; white-space: normal; font-weight: var(--fw-forte); }
+.ovl2-lapide .h-sub { margin: 0; font-size: var(--fs-sub); color: var(--hero-ink-2); }
+.ovl2-lapide .dv-letra.ovl2-letra { --cl: var(--on-destaque); width: 76px; height: 76px; margin: 12px auto 0; border: 0; box-shadow: none;
+  background: var(--destaque-bg); color: var(--on-destaque); }
+.ovl2-lapide .dv-letra.ovl2-letra span { font-size: 38px; }
+.ovl2-lapide .dv-letra.ovl2-letra small { color: var(--on-destaque); opacity: .85; font-size: 11px; }
+.ovl2-lapide .dv-letra.ovl2-letra.longa { width: auto; min-width: 76px; height: auto; min-height: 50px; padding: 8px 14px; border-radius: 999px; }
+.ovl2-lapide .dv-letra.ovl2-letra.longa span { font-size: 15px; }
+[data-theme="pixel"] .ovl2-lapide .dv-letra.ovl2-letra { border-radius: 0; }
+.ovl2-lapide .dv-titulo { margin: 10px 8px 0; font-size: 18px; color: var(--hero-ink); }
+.ovl2-lapide .dv-titulo::before, .ovl2-lapide .dv-titulo::after { color: var(--hero-ink-2); }
+.ovl2-lapide .l-frase { margin: 8px auto 0; max-width: 34ch; font-style: italic; font-size: 14px; color: var(--hero-ink-2); }
+.ovl2-lapide .dz-faixa-morte { display: inline-block; margin: 0 0 8px; padding: 4px 12px; border-radius: 999px; font-size: var(--fs-sub); font-weight: 800;
+  background: color-mix(in srgb, var(--hero-ink) 16%, var(--hero-bg)); color: var(--hero-ink); }
+.ovl2-morte .dv-momentos li { box-shadow: none; background: var(--surface-2); border-color: transparent; }
+.ovl2-morte .dv-fim { margin: 0; display: flex; flex-direction: column; gap: var(--card-gap); }
+.ovl2-morte .dv-fim > .ov-bt.pri { grid-column: auto; }
+.ovl2-morte .cv-card { display: flex; flex-direction: column; gap: 8px; }
+.ovl2-morte .dn-morte { margin: 0; }
+.ovl2-morte .ct-sec { margin: 0; }
+.ovl2-morte .dv-share { color: var(--text); }
+
+/* ---------- 🏛️ Mural de Lendas (lendas-ui) ---------- */
+.ld-tela .ld-maior .ld-m-l { display: flex; align-items: center; gap: 12px; }
+.ld-tela .ld-maior h2 { margin: 0; }
+.ld-tela .ld-maior p { margin: 2px 0 0; }
+.ld-S-grande { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 900;
+  background: var(--destaque-btn); color: var(--on-destaque-btn); }
+[data-theme="pixel"] .ld-S-grande { border-radius: 0; }
+.ld-placas .ld-placa { cursor: default; }
+.ld-placas .ld-placa::after { display: none; }
+.ld-placas .ld-p-val { font-size: 14px; overflow-wrap: anywhere; }
+.ld-placas .ld-p-rot, .ld-placas .ld-p-quem { font-size: 11.5px; }
+.ld-tela .ld-vazio p { margin: 0; }
+.ld-tela .ld-dz-expl { margin: 0 2px; }
+.ld-tela .hs-jornal { margin: 0; }
+.ld-tela .ld-galeria { margin: 0; }
+.ld-tela .tag.ok::before { content: ''; }
+.ovl2-anexo.ld-ajustes { margin: 0; }
+
+/* cartas de origem e blocos da aba Vida no estilo novo */
+.og-sec { margin: 0 !important; }
+.og-cab .ov-h { margin: 4px 2px 6px; }
+.pm-bloco.ov-card, .rd-card.ov-card { margin: 0; padding: var(--card-pad); border-radius: var(--card-radius); }
+.dn-sec { margin: 0; }
+.dn-card { margin: 0 !important; }
+
+/* ---------- ✨ Modo Deus (deus-ui) ---------- */
+.dz-tela .ov-corpo > details.dz-sec { padding: 0 var(--card-pad) !important; }
+.dz-tela details.dz-sec > summary { min-height: 56px; }
+.dz-tela details.dz-sec > summary .dz-s-ic { width: var(--icon-box); height: var(--icon-box); border-radius: 10px; display: grid; place-items: center; background: var(--sec-tint, var(--surface-2)); }
+[data-theme="pixel"] .dz-tela details.dz-sec > summary .dz-s-ic { border-radius: 0; }
+.dz-tela details.dz-sec > summary b { font-size: var(--fs-card); }
+.dz-tela .dz-corpo { padding-bottom: var(--card-pad); }
+.dz-tela input[type="range"].dz-range { min-height: var(--tap); }
+.dz-tela .dz-pe { margin-top: 4px; }
+.dz-ajustes .dz-card { margin: 0; }
+.dz-ajustes .btn { width: 100%; }
+.h-selo.dz-selo, .ovl2-hero .h-selo { display: inline-block; vertical-align: middle; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+  background: color-mix(in srgb, var(--hero-ink) 18%, var(--hero-bg)); color: var(--hero-ink); }
+section.ov-card.dz-nascer { margin: 0; }
+
+/* ---------- 🎤 Palco (palco-ui) ---------- */
+.pc-secao { display: flex; flex-direction: column; gap: var(--card-gap); }
+.pc-secao > .ov-h { margin-top: 8px; }
+.pc-acoes .ov-cartao { min-height: 84px; }
+.pc-acoes .ov-cartao .c-tit { font-size: 13.5px; }
+.pc-acoes .ov-cartao .c-sub { font-size: 11.5px; }
+.pc-card { margin: 0 !important; }
+.pc-convite p { margin: 0; }
+
+/* ---------- 🏆 Liga, 🎁 presente e 👥 amigos (tela social) ---------- */
+.social .ov-corpo > .ov-card { margin: 0; }
+.pr-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 0 10px; }
+.pr-dia { min-height: 44px; display: grid; place-items: center; text-align: center; padding: 4px 2px; border-radius: var(--card-radius-sm);
+  background: var(--surface-2); border: var(--bw) solid var(--line); color: var(--text) !important; line-height: 1.15; }
+.pr-dia.pego { opacity: .5; }
+.pr-dia.pego::after { content: '✓'; font-size: 10px; color: var(--ok); }
+.pr-dia.hoje { outline: 3px solid var(--accent); outline-offset: -1px; font-weight: 800; }
+[data-theme="pixel"] .pr-dia { border-radius: 0; }
+.lg-tabela { margin: 8px 0; box-shadow: none; background: var(--surface-2); }
+.lg-tabela .ov-item { min-height: 44px; }
+.lg-linha.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 800; }
+.lg-linha .i-fim { font-variant-numeric: tabular-nums; color: var(--text); }
+.lg-card details > summary, .bk-card details > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }
+.am-card .btn, .bk-card .btn, .pr-card .btn { width: 100%; margin: 4px 0; }
+.am-ranking, .lg-card .ov-lista { margin-top: 8px; }
+.tr-card .seg button { min-height: var(--tap); }
+.pr-card .seg button { min-height: var(--tap); min-width: var(--tap); }
+
+/* ---------- 📸 álbum ---------- */
+.alb-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
+.alb-foto { margin: 0 !important; display: flex; flex-direction: column; gap: 2px; min-height: 96px; padding: 12px;
+  border-top: 4px solid var(--alb, var(--line)); }
+.alb-foto .alb-ic { font-size: 24px; }
+.alb-foto b { font-size: 14px; line-height: 1.25; }
+.alb-foto.off { background: var(--surface-2); box-shadow: none; border-top-color: var(--line); }
+.alb-foto.off .alb-ic { filter: grayscale(1); opacity: .6; }
+.alb-foto.off b { color: var(--muted); }
+.alb-cor { box-shadow: inset 0 -4px 0 var(--alb); }
+.alb-cartao .ov-bt { width: 100%; margin-top: 8px; }
+.alb-cartao .row-between .ovl2-t { margin: 0 !important; }
+.ovl2-hero .ovl2-barra { margin-top: 12px; }
+.ovl2-hero .ovl2-barra .b-t { height: var(--barra-h); border-radius: 999px; background: var(--hero-track); overflow: hidden; }
+.ovl2-hero .ovl2-barra .b-t i { display: block; height: 100%; background: var(--hero-ink); border-radius: inherit; }
+
+/* ---------- 🏁 leilões e 💎 luxo ---------- */
+.lei-col { font-size: 22px; letter-spacing: 2px; margin: 6px 0 0; }
+.lei-rodada, .lei-hist { margin: 0 0 8px !important; }
+.lx-lojas .ov-destaque h2 { margin: 2px 0; }
+
+/* ---------- menos movimento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  details.ovl2-det > summary::after { transition: none; }
+}
+@media (min-width: 560px) {
+  .alb-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

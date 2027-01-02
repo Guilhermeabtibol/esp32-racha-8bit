@@ -199,15 +199,15 @@
     const grupos = Object.keys(CATS).map((c) => {
       const lista = CATALOGO.filter((x) => x.cat === c);
       const alcance = lista.filter((x) => V.dinheiro >= precoDe(x)).length;
-      return `<details class="secao lx-loja"><summary><h3>${CATS[c].ic} ${CATS[c].nome}</h3><span class="mini">${alcance ? `${alcance} ao seu alcance` : `a partir de ${fc(Math.min(...lista.map(precoDe)))}`}</span></summary>
+      return `<details class="secao ov-card ovl2-det lx-loja"><summary><h3>${CATS[c].ic} ${CATS[c].nome}</h3><span class="mini">${alcance ? `${alcance} ao seu alcance` : `a partir de ${fc(Math.min(...lista.map(precoDe)))}`}</span></summary>
         <div class="list">${lista.map((x) => {
           const p = precoDe(x), ok = V.dinheiro >= p;
-          return `<div class="item ${ok ? '' : 'off'}"><div class="grow"><b>${x.ic} ${esc(x.nome)}</b>
+          return `<div class="item ${ok ? '' : 'off'}"><div class="grow">${ok ? '' : `<span class="mini lx-falta">falta ${fc(p - V.dinheiro)}</span>`}<b>${x.ic} ${esc(x.nome)}</b>
             <div class="mini">${d ? `<s>${fc(x.preco)}</s> ` : ''}${fc(p)} · ${x.dv > 0 ? '▲ valoriza' : '▼ desvaloriza'}${x.manut ? ` · manutenção ${Math.round(x.manut * 1000) / 10}%/ano` : ''}</div>
             <div class="mini">${esc(x.desc)}</div></div>${ok ? `<button class="btn small" data-lx-comprar="${x.id}">Comprar</button>` : ''}</div>`;
         }).join('')}</div></details>`;
     }).join('');
-    return `<h3 class="grupo">💎 Lojas de luxo</h3>${d ? `<div class="card"><b>🛍️ Black Friday!</b><p class="mini">${Math.round(d * 100)}% de desconto no luxo até o fim deste ano.</p></div>` : ''}${grupos}`;
+    return `<section class="ovl2-anexo lx-lojas"><h3 class="ov-h">💎 Lojas de luxo</h3>${d ? `<div class="ov-destaque"><div class="d-eti">🛍️ Black Friday</div><h2>${Math.round(d * 100)}% de desconto no luxo</h2><p>Até o fim deste ano.</p></div>` : ''}${grupos}</section>`;
   }
   function renderVitrine() {
     if (!V) return '';
@@ -221,13 +221,13 @@
         <div class="mini">Vale ${fc(x.valor)} ${vr ? `(${vr > 0 ? '▲ +' : '▼ '}${vr}% no ano)` : '(■ estável)'}${x.manutAno ? ` · manutenção ${fc(x.manutAno)}/ano` : ''}${x.origem ? ` · ${esc(x.origem)}` : ''}</div></div>
         <span class="row">${x.exposto ? `<button class="btn small" data-lx-retirar="${x.uid}">Retirar</button>` : vt.itens.length < vt.slots ? `<button class="btn small" data-lx-expor="${x.uid}">Expor</button>` : ''}<button class="btn small" data-lx-vender="${x.uid}">Vender</button></span></div>`;
     };
-    return `<h3>💎 Vitrine e luxo</h3><div class="card lx-vitrine">
+    return `<section class="ovl2-anexo"><section class="ov-card ovl2-card lx-vitrine"><h3 class="ovl2-t">💎 Vitrine e luxo</h3>
       <div class="row-between"><span>Na Vitrine</span><b>${vt.itens.length} de ${vt.slots}</b></div>
       <div class="row-between"><span>Valor exposto</span><b>${fc(vt.valor)}</b></div>
       <div class="row-between"><span>Tudo o que é luxo</span><b>${fc(total())}</b></div>
       <div class="row-between"><span>Manutenção por ano</span><b>${fc(manutencaoAno())}</b></div>
-      <p class="mini">Expor um item pela primeira vez dá fama e felicidade; o encanto cai pela metade a cada ano.${vt.felizAno ? ` Este ano: +${vt.felizAno} de felicidade.` : ''}</p></div>
-      <div class="list">${todos.map(linha).join('')}</div>`;
+      <p class="mini">Expor um item pela primeira vez dá fama e felicidade; o encanto cai pela metade a cada ano.${vt.felizAno ? ` Este ano: +${vt.felizAno} de felicidade.` : ''}</p></section>
+      <div class="list ovl2-lista">${todos.map(linha).join('')}</div></section>`;
   }
 
   globalThis.LUXO = {

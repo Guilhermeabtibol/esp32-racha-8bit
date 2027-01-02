@@ -251,8 +251,8 @@
       ${linhas.map((l) => `<div class="item"><div><b>${l.ic}</b> ${esc(l.t)}</div></div>`).join('')}</div>`;
   }
   function renderCalendario() {
-    return `<div class="pr-cal" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${calendario().map((c) =>
-      `<div class="card mini pr-dia${c.pego ? ' pego' : ''}${c.hoje ? ' hoje' : ''}" style="padding:4px;margin:0;text-align:center;${c.pego ? 'opacity:.5' : ''}${c.hoje ? ';outline:2px solid currentColor' : ''}" title="Dia ${c.dia}: ${esc(c.t)}">
+    return `<div class="pr-cal">${calendario().map((c) =>
+      `<div class="mini pr-dia${c.pego ? ' pego' : ''}${c.hoje ? ' hoje' : ''}" title="Dia ${c.dia}: ${esc(c.t)}">
         <b>${c.pego ? '✅' : c.ic}</b><div>${c.dia}</div></div>`).join('')}</div>`;
   }
   function renderSecao() {
@@ -261,13 +261,13 @@
       : e.motivo === 'relogio' ? 'O relógio do aparelho voltou no tempo. O próximo presente sai quando a data real passar do último.'
       : `Você já pegou o presente de hoje. Amanhã: ${textoRecompensa(e.proxima)}.`;
     const c = cosm();
-    return `<h3>🎁 Presente diário</h3><div class="card pr-card">
+    return `<section class="ov-card ovl2-card pr-card"><h3 class="ovl2-t">🎁 Presente diário</h3>
       <p class="mini">${esc(txt)}</p>
       ${renderCalendario()}
       ${e.disponivel ? '<button class="btn primary" data-pr="pegar">🎁 Pegar o presente</button>' : ''}
       ${est().pendente.din || est().pendente.feliz ? `<p class="mini">Guardado para a próxima vida: ${esc(textoRecompensa(est().pendente))}</p>` : ''}
-      ${c.selos.length ? `<p class="mini">Seus selos (toque para usar):</p><div class="seg">${c.selos.map((id) => { const s = selo(id); return `<button data-pr-selo="${id}" class="${c.ativo === id ? 'sel' : ''}" title="${esc(s.nome)}">${s.ic}</button>`; }).join('')}</div>` : ''}
-    </div>`;
+      ${c.selos.length ? `<p class="mini">Seus selos (toque para usar):</p><div class="seg">${c.selos.map((id) => { const s = selo(id); return `<button data-pr-selo="${id}" class="${c.ativo === id ? 'sel' : ''}" title="${esc(s.nome)}" aria-label="${esc(s.nome)}${c.ativo === id ? ', em uso' : ''}" aria-pressed="${c.ativo === id}">${s.ic}</button>`; }).join('')}</div>` : ''}
+    </section>`;
   }
   // atalho no topo da aba Vida
   function renderFaixa() {
@@ -285,13 +285,24 @@
     const sec = [renderSecao()];
     if (globalThis.LIGA && LIGA.renderSecao) sec.push(LIGA.renderSecao());
     if (globalThis.AMIGOS && AMIGOS.renderSecao) sec.push(AMIGOS.renderSecao());
-    return `<section class="social">${sec.join('')}<button class="btn" data-pr="voltar">‹ Voltar</button></section>`;
+    const e = estado(), lg = globalThis.LIGA && LIGA.minha ? LIGA.minha() : null;
+    const sub = [e.disponivel ? '🎁 presente disponível' : '✓ presente de hoje pego', lg ? `${lg.div.ic} ${lg.div.nome} · ${lg.pos}º` : ''].filter(Boolean).join(' · ');
+    const hero = globalThis.OVUI ? OVUI.hero({ sec: 'inicio', voltar: { attr: 'data-pr="voltar"', rot: 'Início' }, titulo: '🏆 Liga, presente e amigos', sub: esc(sub), din: true }) : '';
+    return `<section class="social ovl2-tela" data-sec="inicio">${hero}<div class="ov-corpo ovl2-corpo">${sec.join('')}<button class="ov-bt" data-pr="voltar">‹ Voltar</button></div></section>`;
   }
+  // cartão da grade do Início (L1): presente do dia + liga; toque abre a tela social
+  function renderCartao() {
+    if (!V || V.morto || !globalThis.OVUI) return '';
+    const e = estado(), lg = globalThis.LIGA && LIGA.minha ? LIGA.minha() : null;
+    return OVUI.cartao({ ic: '🎁', tit: 'Presente e Liga', sub: esc([e.disponivel ? 'Presente disponível' : 'Presente de hoje pego', lg ? `${lg.div.nome} · ${lg.pos}º` : ''].filter(Boolean).join(' · ')),
+      selo: e.disponivel ? '! 1' : '', seloCls: 'alerta', seloRot: 'Um presente para pegar', sec: 'inicio', attrs: 'data-pr="social"' });
+  }
+
 
   globalThis.PRESENTE = {
     agora: null, estado, calendario, coletar, dar, vidaValida, resumoFora, aoVoltar,
     SELOS, selo, selosMeus: () => cosm().selos.map(selo), usarSelo(id) { const c = cosm(); if (c.selos.includes(id)) { c.ativo = id; return true; } return false; },
-    recompensaDoDia, textoRecompensa, renderSecao, renderCalendario, renderFaixa, renderTela, renderResumo,
+    recompensaDoDia, textoRecompensa, renderCartao, renderSecao, renderCalendario, renderFaixa, renderTela, renderResumo,
     _datas: { diaDe, somaDias, difDias }, get abriuResumo() { return abriuResumo; },
   };
 
@@ -309,6 +320,7 @@
     },
     migrar() { est(); },
     telas: { social: () => renderTela() },
+    // no Início novo, o topoVida fica abaixo da grade; PRESENTE.renderCartao() é a versão em cartão
     topoVida: () => renderFaixa(),
     ano() { aplicarPendente(); if (pronto) relogio().visto = +agora(); },
     nascer() { setTimeout(aplicarPendente, 0); },

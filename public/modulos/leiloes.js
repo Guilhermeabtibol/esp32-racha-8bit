@@ -318,23 +318,23 @@
   // =====================================================================
   function renderRodada(L, lider) {
     const lin = (a, b) => `<div class="row-between"><span>${a}</span><b>${b}</b></div>`;
-    return `<div class="card">${lin('Lance atual', L.lider === null ? `abertura ${fc(L.lote.abertura)}` : fc(L.p))}${lin('Na frente', esc(lider))}
+    return `<div class="ov-card lei-rodada">${lin('Lance atual', L.lider === null ? `abertura ${fc(L.lote.abertura)}` : fc(L.p))}${lin('Na frente', esc(lider))}
       ${lin('Valor de mercado (estimado)', fc(L.lote.mercado))}${lin('Seu saldo', fc(V.dinheiro))}
       <p class="mini">Comissão do leiloeiro: 5% sobre o lance. ${L.martelo === 1 ? '🔨 Dou-lhe uma...' : L.martelo === 2 ? '🔨🔨 Dou-lhe duas... última chance!' : ''}</p></div>
       <div class="list">${L.npcs.map((n) => `<div class="item"><div><b>${esc(nomeNpc(n))}</b><div class="mini">${NPC_TIPO[n.tipo].t}${n.fora ? ' · fora' : ''}</div></div></div>`).join('')}</div>
-      <div class="card">${L.hist.slice(-4).map((h) => `<p class="mini">${esc(h)}</p>`).join('')}</div>`;
+      <div class="ov-card lei-hist">${L.hist.slice(-4).map((h) => `<p class="mini">${esc(h)}</p>`).join('')}</div>`;
   }
   function renderRaro() {
     if (!V || V.idade < 18) return '';
     const r = raroSemana();
     const dv = r.dv >= 0.05 ? 'costuma valorizar bem' : r.dv > 0 ? 'valoriza devagar' : 'oscila';
-    return `<h3 class="grupo">🏁 Raro da semana</h3><div class="card lei-raro">
+    return `<section class="ovl2-anexo"><section class="ov-card ovl2-card lei-raro"><h3 class="ovl2-t">🏁 Raro da semana</h3>
       <div class="row-between"><b>${r.icone} ${esc(r.nome)}</b><span class="mini">semana ${r.semana.slice(-2)}</span></div>
       <p class="mini">${esc(r.desc)}</p>
       <div class="row-between"><span>Preço</span><b>${fc(r.preco)}</b></div>
       <div class="row-between"><span>Estoque</span><b>${r.comprado ? 'você já levou o seu' : `restam ${r.restam} de ${r.estoque}`}</b></div>
       <p class="mini">CNH ${r.cat} · ${dv} · manutenção 4%/ano. Um raro por semana por aparelho.</p>
-      ${r.comprado ? '' : `<button class="btn ${V.dinheiro >= r.preco ? 'primary' : ''}" data-lei-raro="1" ${V.dinheiro >= r.preco ? '' : 'disabled'}>${V.dinheiro >= r.preco ? 'Quero este' : `Faltam ${fc(r.preco - V.dinheiro)}`}</button>`}</div>`;
+      ${r.comprado ? '' : `<button class="btn ${V.dinheiro >= r.preco ? 'primary' : ''}" data-lei-raro="1" ${V.dinheiro >= r.preco ? '' : 'disabled'}>${V.dinheiro >= r.preco ? 'Quero este' : `Faltam ${fc(r.preco - V.dinheiro)}`}</button>`}</section></section>`;
   }
   function renderLeilao() {
     if (!V || V.idade < 18) return '';
@@ -347,7 +347,7 @@
         <p class="mini">Você disputa lance a lance com 3 colecionadores. O preço pode passar do valor de mercado... ou sair barato.</p>
         <button class="btn" data-lei-entrar="1" ${V.dinheiro >= l.abertura * (1 + COMISSAO) ? '' : 'disabled'}>🔨 Entrar no leilão</button>`;
     const g = G();
-    return `<h3 class="grupo">🔨 Leilão do ano</h3><div class="card lei-lote">${corpo}${g.ganhos || g.perdidos ? `<p class="mini">Seu histórico: ${g.ganhos} arrematados, ${g.perdidos} perdidos.</p>` : ''}</div>`;
+    return `<section class="ovl2-anexo"><section class="ov-card ovl2-card lei-lote"><h3 class="ovl2-t">🔨 Leilão do ano</h3>${corpo}${g.ganhos || g.perdidos ? `<p class="mini">Seu histórico: ${g.ganhos} arrematados, ${g.perdidos} perdidos.</p>` : ''}</section></section>`;
   }
   function renderGaragem() {
     if (!V) return '';
@@ -359,8 +359,8 @@
         <button class="btn small" data-vender="${c.i}">Vender</button></div>`;
     }).join('')}</div>` : '<p class="mini">Nenhum raro na garagem agora.</p>';
     const col = RAROS.map((x) => `<span title="${esc(x.nome)}" aria-label="${esc(x.nome)}${gr.colecao.includes(x.id) ? '' : ' (falta)'}" style="${gr.colecao.includes(x.id) ? '' : 'opacity:.25;filter:grayscale(1)'}">${x.icone}</span>`).join(' ');
-    return `<h3>🏁 Garagem de raros</h3><div class="card lei-garagem">${carros}
-      <div class="row-between"><span>Coleção do aparelho</span><b>${gr.colecao.length} de ${gr.total} modelos</b></div><p>${col}</p></div>`;
+    return `<section class="ovl2-anexo"><section class="ov-card ovl2-card lei-garagem"><h3 class="ovl2-t">🏁 Garagem de raros</h3>${carros}
+      <div class="row-between"><span>Coleção do aparelho</span><b>${gr.colecao.length} de ${gr.total} modelos</b></div><p class="lei-col">${col}</p></section></section>`;
   }
 
   globalThis.LEILOES = {

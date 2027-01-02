@@ -175,7 +175,7 @@
   const nomeConq = (id) => { const c = typeof CONQUISTAS !== 'undefined' ? CONQUISTAS.find((x) => x.id === id) : null; return c ? `${c.icone} ${c.nome}` : null; };
   function renderAmigo(a) {
     const cs = a.c.map(nomeConq).filter(Boolean);
-    return `<div class="card am-vida">
+    return `<div class="ov-card am-vida">
       <div class="row-between"><b>${esc(a.s || '')} ${esc(a.n)}</b><span class="mini">${a.m ? 'viveu' : 'tem'} ${a.i} anos${a.d ? ' · ✨ Modo Deus' : ''}</span></div>
       ${a.g !== null ? `<div class="row-between"><span>Nota da vida</span><b>${a.g}${a.l ? ` · ${esc(a.l)}` : ''}</b></div>` : ''}
       ${a.t ? `<p class="mini">“${esc(a.t)}”</p>` : ''}
@@ -186,22 +186,22 @@
   function renderRanking() {
     const r = ranking();
     if (r.length < 2) return '<p class="mini">Cole o código de um amigo para comparar as vidas.</p>';
-    return `<div class="list am-ranking">${r.map((x) => `<${x.voce ? 'div' : 'button'} class="item${x.voce ? ' sel' : ''}" ${x.voce ? '' : `data-am-ver="${x.idx}"`}>
-      <div class="grow"><b>${x.pos ? x.pos + 'º ' : '✨ '}${esc(x.selo || '')} ${esc(x.voce ? `Você (${x.nome})` : x.nome)}</b>
+    return `<div class="ov-lista am-ranking">${r.map((x) => `<${x.voce ? 'div' : 'button'} class="ov-item${x.voce ? ' sel' : ' ovl2-linha-bt'}" ${x.voce ? '' : `data-am-ver="${x.idx}"`}>
+      <div class="i-c"><b>${x.pos ? x.pos + 'º ' : '✨ '}${esc(x.selo || '')} ${esc(x.voce ? `Você (${x.nome})` : x.nome)}</b>
       <div class="mini">${x.idade} anos · ${esc(fmtCurto(x.patrimonio))}${x.deus ? ' · Modo Deus, fora do ranking' : ''}</div></div>
       <b>${x.nota === null || x.nota === undefined ? '—' : x.nota}</b></${x.voce ? 'div' : 'button'}>`).join('')}</div>`;
   }
   function renderSecao() {
     const cod = meuCodigo();
-    return `<h3>👥 Amigos</h3><div class="card am-card">
+    return `<section class="ov-card ovl2-card am-card"><h3 class="ovl2-t">👥 Amigos</h3>
       ${cod ? `<p class="mini">O código da sua vida. Mande para alguém colar no Outra Vida:</p>
-        <textarea id="amMeu" readonly rows="3" style="width:100%;font-size:11px">${esc(cod)}</textarea>
+        <textarea id="amMeu" class="ovl2-cod" readonly rows="3" aria-label="Código da sua vida">${esc(cod)}</textarea>
         <button class="btn" data-am="copiar">📋 Copiar meu código</button>` : '<p class="mini">Comece uma vida para ter um código.</p>'}
       <p class="mini">Colou o código de um amigo?</p>
-      <textarea id="amColar" rows="3" style="width:100%;font-size:11px" placeholder="OV1.…" autocomplete="off" spellcheck="false"></textarea>
+      <textarea id="amColar" class="ovl2-cod" rows="3" placeholder="OV1.…" autocomplete="off" spellcheck="false" aria-label="Código de um amigo"></textarea>
       <button class="btn primary" data-am="colar">➕ Adicionar amigo</button>
       ${renderRanking()}
-    </div>`;
+    </section>`;
   }
 
   function verAmigo(idx) {

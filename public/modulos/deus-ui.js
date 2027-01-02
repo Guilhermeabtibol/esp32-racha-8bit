@@ -78,7 +78,7 @@
   }
   function secao(id, icone, titulo, resumo, corpo) {
     if (!corpo) return '';
-    return `<details class="dz-sec" data-dz-sec="${id}"${UI.abertos.has(id) ? ' open' : ''}>
+    return `<details class="dz-sec ov-card ovl2-det" data-dz-sec="${id}"${UI.abertos.has(id) ? ' open' : ''}>
       <summary><span class="dz-s-ic" aria-hidden="true">${icone}</span><b>${titulo}</b>${resumo ? `<span class="mini">${resumo}</span>` : ''}</summary>
       <div class="dz-corpo">${corpo}</div></details>`;
   }
@@ -268,20 +268,19 @@
   // =====================================================================
   function telaDeus() {
     if (!poderes()) {
-      return `<section class="dz-tela"><div class="card dz-off"><div class="dz-aura" aria-hidden="true"><span>✨</span></div>
-        <p>Os poderes estão desligados.</p><button class="btn" data-dz-voltar>‹ Voltar</button></div></section>`;
+      const U = globalThis.OVUI;
+      return `<section class="dz-tela ovl2-tela" data-sec="fazer">${U ? U.hero({ sec: 'fazer', voltar: { attr: 'data-dz-voltar', rot: 'Voltar' }, titulo: '✨ Modo Deus', sub: 'Os poderes estão desligados.' }) : ''}
+        <div class="ov-corpo ovl2-corpo"><div class="ov-card dz-off"><div class="dz-aura" aria-hidden="true"><span>✨</span></div>
+        <p>Os poderes estão desligados. Ligue o Modo Deus em Ajustes.</p><button class="ov-bt" data-dz-voltar>‹ Voltar</button></div></div></section>`;
     }
     const st = V.st || {};
     const rAtr = tem('setStat') ? `😊${pct(st.feliz)} ❤️${pct(st.saude)} 🧠${pct(st.intel)}` : '';
     const vivos = lista(V.pessoas).filter((p) => p && p.vivo).length;
     const nTr = lista(chamaD('tracos')).filter((t) => t && t.tem).length;
-    return `<section class="dz-tela">
-      <div class="dz-hero">
-        <button class="btn small dz-voltar" data-dz-voltar aria-label="Voltar">‹ Voltar</button>
-        <div class="dz-aura" aria-hidden="true"><span>✨</span></div>
-        <h1>Poderes</h1>
-        <p class="muted">A vida de ${esc(txt(V.nome))} está nas suas mãos.</p>
-      </div>
+    const U = globalThis.OVUI;
+    const hero = U ? U.hero({ sec: 'fazer', cls: 'dz-hero-n', voltar: { attr: 'data-dz-voltar', rot: 'Voltar' }, titulo: '✨ Modo Deus', selo: '✨ Deus',
+      sub: `A vida de ${esc(txt(V.nome))} está nas suas mãos. Esta vida não conta para recordes.` }) : '';
+    return `<section class="dz-tela ovl2-tela" data-sec="fazer">${hero}<div class="ov-corpo ovl2-corpo">
       ${secao('atr', '🎚️', 'Atributos', rAtr, secAtributos())}
       ${secao('din', '💰', 'Dinheiro', esc(typeof fmtCurto === 'function' ? fmtCurto(num(V.dinheiro)) : ''), secDinheiro())}
       ${secao('sau', '🩺', 'Saúde', V.imortal ? '♾️ imortal' : '', secSaude())}
@@ -291,11 +290,11 @@
       ${secao('des', '🌠', 'Destino', '', secDestino())}
       ${secao('evs', '⚡', 'Eventos', evCache.length ? String(evCache.length) : '', secEventos())}
       ${secao('tmp', '⏳', 'Tempo', `${V.idade} ${V.idade === 1 ? 'ano' : 'anos'}`, secTempo())}
-      <div class="dz-pe">
-        ${tem('desligar') ? '<button class="btn" data-dz-desligar>🌙 Desligar poderes</button>' : ''}
-        <button class="btn" data-dz-voltar>‹ Voltar</button>
+      <div class="ov-bts dz-pe">
+        ${tem('desligar') ? '<button class="ov-bt" data-dz-desligar>🌙 Desligar poderes</button>' : ''}
+        <button class="ov-bt" data-dz-voltar>‹ Voltar</button>
       </div>
-    </section>`;
+    </div></section>`;
   }
   // a lista de eventos é lida uma vez por desenho (o resumo da seção usa a contagem)
   function telaDeusFinal() {
@@ -333,7 +332,7 @@
         ${V.diaria ? '<p class="mini dz-aviso">🌅 Na Vida do Dia o Modo Deus fica indisponível: é a mesma vida para todo mundo.</p>' : ''}
         <button class="btn primary dz-prim" data-dz-ligar>${marcada ? '✨ Religar poderes' : '✨ Ligar Modo Deus'}</button>`;
     }
-    return `<section class="dz-ajustes"><h3>✨ Modo Deus</h3><div class="card dz-card">
+    return `<section class="dz-ajustes ovl2-anexo"><div class="ov-card dz-card"><h3 class="ovl2-t">✨ Modo Deus</h3>
       <p class="dz-expl">${EXPL}</p>${corpo}</div></section>`;
   }
   function ligarDeus() {
@@ -359,8 +358,14 @@
   // =====================================================================
   //  aba Vida: faixa de poderes e selo no perfil
   // =====================================================================
+  // com o Início novo (L1), a faixa vira o cartão "✨ Poderes" da grade (DEUS_UI.cartao())
+  const inicioNovo = () => typeof globalThis.destaqueInicio === 'function' || !!globalThis.OV_INICIO_GRADE;
+  function cartao() {
+    if (!poderes() || !globalThis.OVUI) return '';
+    return OVUI.cartao({ ic: '✨', tit: 'Poderes', sub: 'Modo Deus · mude o que quiser', sec: 'fazer', attrs: 'data-dz-abrir', acao: 'Abrir ›', rot: 'Poderes do Modo Deus: abrir o painel' });
+  }
   function topoVida() {
-    if (!poderes()) return '';
+    if (!poderes() || inicioNovo()) return '';
     return `<button class="dz-faixa" data-dz-abrir aria-label="Modo Deus: abrir o painel de poderes">
       <span class="dz-f-ic" aria-hidden="true">✨</span><span class="grow"><b>Poderes</b><span class="mini">Modo Deus · mude o que quiser</span></span>
       <span class="chev" aria-hidden="true">›</span></button>`;
@@ -369,13 +374,20 @@
     if (!V || !V.deus) return;
     const ch = document.querySelector('.perfil-card .pf-chips');
     if (ch && !ch.querySelector('.dz-selo')) ch.insertAdjacentHTML('beforeend', '<span class="chip-t dz-selo">✨ Modo Deus</span>');
+    // Início novo: selo "✨ Deus" ao lado do nome no hero (sistema §4.1)
+    const h1 = document.querySelector('#view .ov-hero h1');
+    if (h1 && !document.querySelector('#view .ov-hero .dz-selo')) h1.insertAdjacentHTML('beforeend', ' <span class="h-selo dz-selo">✨ Deus</span>');
   }
   // cemitério dos Ajustes (desenhado por app.js): ✨ nas vidas Deus
   function seloCemiterio() {
     const cem = lista(S && S.cemiterio);
     if (!cem.some((c) => c && c.deus)) return;
-    const h = [...document.querySelectorAll('#view h3')].find((x) => /Cemit/.test(x.textContent));
-    const ls = h && h.nextElementSibling && h.nextElementSibling.classList.contains('list') ? h.nextElementSibling : null;
+    const h = [...document.querySelectorAll('#view h2, #view h3, #view summary')].find((x) => /Cemit/.test(x.textContent));
+    if (!h) return;
+    const ehLista = (el) => !!(el && el.classList && (el.classList.contains('list') || el.classList.contains('ov-lista')));
+    // estrutura antiga: <h3>Cemitério</h3><div class="list">; nova: título dentro do cartão/details, lista logo depois
+    let ls = ehLista(h.nextElementSibling) ? h.nextElementSibling : null;
+    if (!ls && h.parentElement) ls = [...h.parentElement.children].find(ehLista) || (h.parentElement.querySelector ? h.parentElement.querySelector('.list, .ov-lista') : null);
     if (!ls) return;
     [...ls.children].forEach((it, i) => {
       if (!cem[i] || !cem[i].deus || it.querySelector('.dz-marca')) return;
@@ -394,7 +406,7 @@
     if (!c) return '';
     const st = c.st && typeof c.st === 'object' ? c.st : {};
     const on = !!c.ativo;
-    return `<section class="card dz-nascer${on ? ' on' : ''}">
+    return `<section class="ov-card dz-nascer${on ? ' on' : ''}">
       ${interruptor('data-dz-nascer', on, '✨ Nascer no Modo Deus', 'Você decide como chega ao mundo. Esta vida não conta para recordes.')}
       <div class="dz-nascer-corpo"${on ? '' : ' hidden'}>
         <p class="mini dz-dica">🎲 = o destino sorteia. Mexa para escolher.</p>
@@ -411,6 +423,10 @@
     if (!nova || nova.querySelector('.dz-nascer')) return;
     const html = blocoNascer();
     if (!html) return;
+    // Nova vida nova (L1): logo depois do cartão do formulário; antiga: antes do cartão do formulário
+    const campo = nova.querySelector('#nNome');
+    const form = campo && campo.closest ? campo.closest('.ov-card') : null;
+    if (form) { form.insertAdjacentHTML('afterend', html); return; }
     const card = nova.querySelector(':scope > .card');
     if (card) card.insertAdjacentHTML('beforebegin', html); else nova.insertAdjacentHTML('beforeend', html);
   }
@@ -558,6 +574,8 @@
       if ('MutationObserver' in window) new MutationObserver(() => { tente(montarNascer, null); }).observe(view, { childList: true });
     },
   });
+
+  globalThis.DEUS_UI = { cartao: () => tente(cartao, ''), abrirPainel, blocoNascer, blocoAjustes };
 
   // usado por lendas-ui.js (origens livres) e pelos testes
   globalThis.__deusUI = {

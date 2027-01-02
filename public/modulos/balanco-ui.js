@@ -87,18 +87,18 @@
   function cartao() {
     if (!V) return '';
     const r = B.ultimo();
-    if (!r) return V.idade >= 16 ? '<div class="card bl-card"><p class="mini bl-vazio">📒 O primeiro balanço sai quando o ano virar.</p></div>' : '';
+    if (!r) return V.idade >= 16 ? '<section class="ov-card bl-card"><h3 class="ovl2-t">📒 Balanço do ano</h3><p class="mini bl-vazio">O primeiro balanço sai quando o ano virar.</p></section>' : '';
     const z = B.resumo(r);
     if (!z) return '';
     const maxLado = Math.max(z.entrou, z.saiu, 1);
     const top = ranking(r.s).slice(0, 3);
     const dc = B.dica(r);
     const movimentou = B.TRANSF && [...B.TRANSF].some((k) => (r.e[k] || 0) + (r.s[k] || 0) > 0);
-    return `<div class="card bl-card">
-      <div class="row-between bl-tit"><b>📒 Balanço de ${esc(r.a)} · ${esc(r.i)} anos</b></div>
+    return `<section class="ov-card bl-card" aria-labelledby="blTit">
+      <div class="row-between bl-tit"><h3 class="ovl2-t" id="blTit">📒 Balanço de ${esc(r.a)} · ${esc(r.i)} anos</h3></div>
       <div class="bl-tres">
-        <div><span class="mini">Entrou</span><b class="bl-ok">+${curto(z.entrou)}</b></div>
-        <div><span class="mini">Saiu</span><b class="bl-bad">-${curto(z.saiu)}</b></div>
+        <div><span class="mini">Entrou</span><b class="bl-ok">▲ +${curto(z.entrou)}</b></div>
+        <div><span class="mini">Saiu</span><b class="bl-bad">▼ -${curto(z.saiu)}</b></div>
         <div><span class="mini">${z.saldo >= 0 ? 'Sobrou' : 'Faltou'}</span><b class="${z.saldo >= 0 ? 'bl-ok' : 'bl-bad'}">${z.saldo >= 0 ? '+' : '-'}${curto(Math.abs(z.saldo))}</b></div>
       </div>
       <div class="bl-vs" role="img" aria-label="Entrou ${curto(z.entrou)}, saiu ${curto(z.saiu)}">
@@ -107,10 +107,9 @@
       </div>
       ${movimentou ? `<p class="mini bl-sem">Sem contar aplicações, crédito e bens: ${z.resultado >= 0 ? 'sobrou' : 'faltou'} <b class="${z.resultado >= 0 ? 'bl-ok' : 'bl-bad'}">${curto(Math.abs(z.resultado))}</b></p>` : ''}
       ${top.length ? `<div class="bl-top"><span class="mini">Maiores gastos</span>${top.map(([k, v]) => `<div class="bl-top-l"><span>${nomeCat(k).ic} ${esc(nomeCat(k).nome)}</span><b>${curto(v)}</b></div>`).join('')}</div>` : ''}
-      ${dc ? `<p class="bl-dica">💡 ${esc(dc)}</p>` : ''}
       ${fase4(miniLib)}
-      <button class="btn small bl-abrir" data-bl="abrir">📊 Abrir dashboard</button>
-    </div>`;
+      <button class="ov-bt pri bl-abrir" data-bl="abrir">📊 Ver dashboard</button>
+    </section>${dc ? `<div class="ov-dica bl-dica-c" role="note"><b>💡 Dica do balanço</b><p>${esc(dc)}</p></div>` : ''}`;
   }
 
   // 🗽 mini-barra da Liberdade no cartão
@@ -369,7 +368,7 @@
     const tot = at.reduce((a, x) => a + num(x.premio), 0);
     return `<h3 class="bl-h">🛡️ Seguros ativos <span class="mini">${at.length ? `${curto(tot)}/ano` : ''}</span></h3><div class="card bl-sec">
       ${at.length ? at.map((x) => `<div class="bl-seg"><span>${esc(x.ic || '🛡️')} ${esc(x.nome || x.id)}</span><b>${curto(x.premio)}/ano</b>${x.cobre ? `<small class="mini">Cobre: ${esc(x.cobre)}</small>` : ''}</div>`).join('')
-        : '<p class="mini bl-nota">Nenhum seguro ativo. Sem seguro, acidente, doença ou roubo saem inteiros do seu bolso. Contrate na aba Bens.</p>'}
+        : '<p class="mini bl-nota">Nenhum seguro ativo. Sem seguro, acidente, doença ou roubo saem inteiros do seu bolso. Contrate em Finanças › Resumo › Seguros.</p>'}
     </div>`;
   }
   // 📰 Ranking dos mais ricos (R7)
@@ -392,7 +391,7 @@
   function conteudo() {
     const d = dados(periodo);
     const pils = [['ano', 'Último ano'], ['dez', '10 anos'], ['vida', 'Vida toda']];
-    let h = `<div class="bl-pils" role="group" aria-label="Período">${pils.map(([id, t]) => `<button class="bl-pil${periodo === id ? ' sel' : ''}" data-blp="${id}" aria-pressed="${periodo === id}">${t}</button>`).join('')}</div>`;
+    let h = `<div class="sub-abas bl-pils" role="group" aria-label="Período">${pils.map(([id, t]) => `<button class="pilula bl-pil${periodo === id ? ' sel' : ''}" data-blp="${id}" aria-pressed="${periodo === id}">${t}</button>`).join('')}</div>`;
     if (!d) return h + '<p class="muted">Ainda não há nenhum ano fechado. O primeiro balanço sai quando o ano virar.</p>';
     const { r, serie } = d, z = B.resumo(r), umAno = periodo === 'ano' || serie.length === 1;
     h += `<p class="mini bl-rot">${esc(d.rotulo)}${d.vida && serie.length >= 30 ? ' · gráficos com os últimos 30 anos' : ''}</p>`;
@@ -408,7 +407,7 @@
     h += kpi(umAno ? 'Resultado do ano' : 'Resultado', `${z.resultado >= 0 ? '+' : '-'}${curto(Math.abs(z.resultado))}`, z.resultado >= 0 ? 'sobrou' : 'faltou', z.resultado >= 0 ? 'bl-ok' : 'bl-bad');
     h += '</div>';
     const dc = B.dica(r);
-    if (dc) h += `<p class="bl-dica grande">💡 ${esc(dc)}</p>`;
+    if (dc) h += `<div class="ov-dica bl-dica-c" role="note"><b>💡 Dica do balanço</b><p>${esc(dc)}</p></div>`;
     h += fase4(liberdadeHtml);
     lerCrises();
     h += grafAnos(serie) + grafPatrimonio(serie) + tabela(serie);
@@ -463,7 +462,7 @@
   function fecharModal() { const b = $('#modal [data-o="0"]'); if (b) b.click(); }
   function abrir() {
     if (!V || V.morto || modalAberto) return;
-    modal({ titulo: '📊 Dashboard financeiro', html: `<div class="bl-dash">${conteudo()}</div>`, opcoes: [{ t: 'Fechar' }], classe: 'bl-folha' });
+    modal({ titulo: '📊 Dashboard financeiro', html: `<div class="bl-dash" data-sec="financas">${conteudo()}</div>`, opcoes: [{ t: 'Fechar' }], classe: 'bl-folha ovl2-folha fin' });
     const raiz = $('#modal .bl-dash');
     if (raiz) ligarDash(raiz);
   }

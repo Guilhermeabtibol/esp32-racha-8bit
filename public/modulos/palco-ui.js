@@ -3,7 +3,8 @@
 //  Só desenha. As regras ficam em modulos/palco.js (BACK 2), que expõe
 //  globalThis.PALCO = { estado(), acoes(), fazer(id) }.
 //  Sem PALCO (ou com estado() nulo e nenhuma ação), o cartão não aparece.
-//  Gancho usado: ligar (monta a sub-aba 🎤 Palco em Carreira).
+//  Ganchos usados: init (registra a sub-aba 🎤 Palco em SUB_EXTRA.carreira,
+//  se o app tiver) e ligar (convite na sub-aba Trabalho; sem registro, injeta a pílula).
 // =====================================================================
 'use strict';
 (function () {
@@ -68,29 +69,45 @@
     }).join('')}</div>`;
   }
 
-  function cartao() {
-    if (!V || V.morto) return '';
+  // ações do palco como grade .tres (sistema §4.4): cada uma é um cartão com verbo
+  function gradeAcoes(acoes) {
+    if (!acoes.length) return '';
+    return `<div class="ov-grade tres pc-acoes">${acoes.map((a) => `<button class="ov-cartao pc-acao${a.off ? ' bloq' : ''}" data-sec="carreira" data-palco="${esc(txt(a.id))}" ${a.off ? 'disabled' : ''}
+        aria-label="${esc(txt(a.nome))}${a.desc ? `: ${esc(txt(a.desc))}` : ''}">
+        <span class="c-ic" aria-hidden="true">${esc(a.icone || '🎵')}</span><span class="c-tit">${esc(txt(a.nome))}</span>${a.desc ? `<span class="c-sub">${esc(txt(a.desc))}</span>` : ''}</button>`).join('')}</div>`;
+  }
+  function dados() {
+    if (!V || V.morto) return null;
     const e = tente(() => (typeof P().estado === 'function' ? P().estado() : null), null);
     const acoes = lista(tente(() => (typeof P().acoes === 'function' ? P().acoes() : []), [])).filter((a) => a && a.id !== undefined);
-    if (!e && !acoes.length) return '';
-    const botoes = acoes.length ? `<div class="acts pc-acoes">${acoes.map((a) => `<button class="btn pc-acao" data-palco="${esc(txt(a.id))}" ${a.off ? 'disabled' : ''}>
-        <span class="pc-a-ic" aria-hidden="true">${esc(a.icone || '🎵')}</span><span class="pc-a-t"><b>${esc(txt(a.nome))}</b>${a.desc ? `<small>${esc(txt(a.desc))}</small>` : ''}</span></button>`).join('')}</div>` : '';
+    return !e && !acoes.length ? null : { e, acoes };
+  }
+  function cartao() {
+    const d = dados();
+    if (!d) return '';
+    const { e, acoes } = d;
     if (!e) {
-      // ainda sem trilha: convite com as ações de entrada
-      return `<section class="pc-secao"><h3>🎤 Palco</h3><div class="card pc-card pc-convite">
-        <p class="mini">Música, atuação, esporte ou internet: a fama de verdade começa com um primeiro passo.</p>${botoes}</div></section>`;
+      // ainda sem trilha: convite com as ações de entrada (fica na sub-aba Trabalho)
+      return `<section class="pc-secao pc-convite-s"><h3 class="ov-h">🎤 Palco</h3><div class="ov-card pc-card pc-convite">
+        <p class="mini ovl2-p">Música, atuação, esporte ou internet: a fama de verdade começa com um primeiro passo.</p></div>${gradeAcoes(acoes)}</section>`;
     }
     const t = trilhaDe(e);
     const prox = e.proxPasso && typeof e.proxPasso === 'object' ? (e.proxPasso.nome || e.proxPasso.texto || '') : txt(e.proxPasso);
-    return `<section class="pc-secao ativa"><h3>${esc(t.icone)} Palco · ${esc(t.nome)}</h3><div class="card pc-card">
-      <div class="pc-topo"><span class="pc-ic" aria-hidden="true">${esc(t.icone)}</span>
-        <div class="grow"><span class="mini">Você é</span><b>${esc(txt(e.nomeNivel) || 'Iniciante')}</b></div>
-        ${typeof e.fama === 'number' ? `<span class="pc-fama" title="Fama">⭐ ${Math.round(e.fama)}</span>` : ''}</div>
-      ${escada(e)}
-      ${contratoHtml(e.contrato)}
-      ${prox ? `<p class="pc-prox"><em>Próximo degrau:</em> ${esc(prox)}</p>` : ''}
-      <h4 class="pc-h">🏆 Estante</h4>${estanteHtml(e.premios)}
-      ${botoes}</div></section>`;
+    const nivel = Math.max(0, Math.round(num(e.nivel, 0)));
+    const doBack = lista(e.degraus || e.niveis);
+    const total = Math.max(doBack.length, num(e.total, 0), nivel + 1);
+    const pctN = total > 1 ? Math.round((nivel / (total - 1)) * 100) : 0;
+    const fama = typeof e.fama === 'number' ? ` · ⭐ fama ${Math.round(e.fama)}` : '';
+    const D = globalThis.OVUI ? OVUI.destaque : null;
+    const topo = D ? D({ id: 'pcTit', eti: `${esc(t.icone)} Palco · ${esc(t.nome)} · degrau ${Math.min(total, nivel + 1)} de ${total}`, tit: esc(txt(e.nomeNivel) || 'Iniciante'),
+      txt: `${prox ? `<b>Próximo degrau:</b> ${esc(prox)}` : 'Você chegou ao topo.'}${esc(fama)}`, prog: pctN }) : '';
+    return `<section class="pc-secao ativa">${topo}
+      ${gradeAcoes(acoes).replace('<div class="ov-grade', '<h3 class="ov-h">Ações do ano</h3><div class="ov-grade')}
+      <section class="ov-card pc-card" aria-label="Sua escada no palco">
+        <h3 class="ovl2-t">🪜 Sua escada</h3>${escada(e)}
+        ${contratoHtml(e.contrato)}
+        <h4 class="pc-h">🏆 Estante</h4>${estanteHtml(e.premios)}
+      </section></section>`;
   }
 
   function fazer(id) {
@@ -102,36 +119,61 @@
     else { tente(() => p.fazer(id), ''); render(); }
   }
 
-  // sub-aba "🎤 Palco" em Carreira, sem mexer em telaCarreira():
-  // a pílula é injetada nas sub-abas e o ligar() de app.js (que roda depois
-  // deste gancho) já liga o data-sub="carreira:palco" a SUB.carreira.
+  // ---------- sub-aba "🎤 Palco" em Carreira
+  // Com o pilulas() novo do app (L1), a sub-aba é REGISTRADA em SUB_EXTRA.carreira
+  // (o app desenha a pílula e o conteúdo). Sem o registro, cai no jeito antigo:
+  // a pílula é injetada nas sub-abas pelo DOM.
   // Sem trilha ainda, o convite fica na sub-aba Trabalho, antes das vagas.
+  const temTrilha = () => { const d = dados(); return !!(d && d.e); };
+  const SUBABA = {
+    id: 'palco', nome: '🎤 Palco', icone: '🎤', rotulo: 'Palco',
+    disponivel: () => tente(temTrilha, false),
+    html: () => tente(cartao, ''),
+    // o Palco só abre sozinho para quem não tem escola nem emprego
+    preferida: () => !!(V && !V.trab && !V.escola && !V.edu.facul),
+  };
+  let registrado = false;
+  function registrar() {
+    // o app declara com const no topo (não vira propriedade do globalThis)
+    const X = typeof SUB_EXTRA !== 'undefined' ? SUB_EXTRA : globalThis.SUB_EXTRA;
+    if (!X || typeof X !== 'object') return false;
+    if (!Array.isArray(X.carreira)) X.carreira = [];
+    if (!X.carreira.some((x) => x && x.id === 'palco')) X.carreira.push(SUBABA);
+    registrado = true;
+    return true;
+  }
+  function convite(sec) {
+    // só na sub-aba Trabalho (ou sem pílulas), antes da lista de vagas (que é longa)
+    if (sec.querySelector('.pc-secao')) return;
+    const selT = sec.querySelector('.pilula.sel[data-sub="carreira:trabalho"]');
+    const temPils = !!sec.querySelector('.sub-abas .pilula');
+    if (temPils && !selT) return;
+    const html = cartao();
+    if (!html) return;
+    const corpo = sec.querySelector('.ov-corpo') || sec;
+    const vagas = corpo.querySelector(':scope > details.secao:last-of-type, :scope > details.ov-card:last-of-type');
+    if (vagas) vagas.insertAdjacentHTML('beforebegin', html); else corpo.insertAdjacentHTML('beforeend', html);
+  }
   function montar() {
-    const sec = document.querySelector('#view > section.carreira');
+    const sec = document.querySelector('#view > section.carreira') || document.querySelector('#view section.carreira');
     if (!sec || sec.querySelector('.pc-secao')) return;
     const html = cartao();
     if (!html) return;
     const ativa = /pc-secao ativa/.test(html);
-    let abas = sec.querySelector(':scope > .sub-abas');
-    if (!ativa) {
-      const naTrabalho = !abas || !!abas.querySelector('.pilula.sel[data-sub="carreira:trabalho"]');
-      if (!naTrabalho) return;
-      // antes da lista de vagas (que é longa), para o convite não sumir lá embaixo
-      const vagas = sec.querySelector(':scope > details.secao:last-of-type');
-      if (vagas) vagas.insertAdjacentHTML('beforebegin', html); else sec.insertAdjacentHTML('beforeend', html);
-      return;
-    }
+    if (!ativa) { convite(sec); return; }
+    if (registrado) return;   // o app já desenha a sub-aba registrada
+    let abas = sec.querySelector('.sub-abas');
     if (!abas) {
       // a carreira tinha uma sub-aba só (ex.: criança na escola), então o app não desenhou pílulas:
       // cria a pílula do conteúdo que já está na tela, senão ele fica inacessível atrás do Palco
       const est = (V.escola || V.edu.facul) && !V.trab;
       const [id, ic, nome] = est ? ['estudos', '🎓', 'Estudos'] : ['trabalho', '💼', 'Trabalho'];
-      sec.insertAdjacentHTML('afterbegin', `<div class="sub-abas" role="tablist"><button class="pilula sel" role="tab" aria-selected="true" data-sub="carreira:${id}"><i>${ic}</i><span>${nome}</span></button></div>`);
-      abas = sec.firstElementChild;
+      const corpo = sec.querySelector('.ov-corpo') || sec;
+      corpo.insertAdjacentHTML('afterbegin', `<div class="sub-abas" role="tablist"><button class="pilula sel" role="tab" aria-selected="true" data-sub="carreira:${id}">${ic} ${nome}</button></div>`);
+      abas = corpo.querySelector('.sub-abas');
     }
-    // quem está estudando abre nos estudos; o Palco só abre sozinho para quem não tem escola nem emprego
-    const mostra = SUB.carreira === 'palco' || (!SUB.carreira && !V.trab && !V.escola && !V.edu.facul);
-    abas.insertAdjacentHTML('beforeend', `<button class="pilula pc-pilula${mostra ? ' sel' : ''}" role="tab" aria-selected="${mostra}" data-sub="carreira:palco"><i>🎤</i><span>Palco</span></button>`);
+    const mostra = SUB.carreira === 'palco' || (!SUB.carreira && SUBABA.preferida());
+    abas.insertAdjacentHTML('beforeend', `<button class="pilula pc-pilula${mostra ? ' sel' : ''}" role="tab" aria-selected="${mostra}" data-sub="carreira:palco">🎤 Palco</button>`);
     if (!mostra) return;
     abas.querySelectorAll('.pilula').forEach((b) => { if (b.dataset.sub !== 'carreira:palco') { b.classList.remove('sel'); b.setAttribute('aria-selected', 'false'); } });
     while (abas.nextSibling) abas.nextSibling.remove();
@@ -140,12 +182,16 @@
 
   MODULOS.push({
     id: 'palco-ui',
+    init() { registrar(); },
     ligar() {
+      if (!registrado) registrar();
       if (!V || V.morto || tab !== 'carreira') return;
       montar();
       $$('[data-palco]').forEach((b) => (b.onclick = () => fazer(b.dataset.palco)));
+      // a pílula 🎤 Palco é a última: rola ela para a vista quando está aberta
+      if (typeof SUB !== 'undefined' && SUB.carreira === 'palco' && globalThis.OVUI) OVUI.pilulaVisivel($('#view'));
     },
   });
 
-  globalThis.__palcoUI = { cartao, escada, montar };
+  globalThis.__palcoUI = { cartao, escada, montar, SUBABA, registrar };
 })();

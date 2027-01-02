@@ -120,13 +120,13 @@
   function renderSecao() {
     const e = estado();
     const prox = e.on && podeAndar() ? Math.max(0, Math.round((e.proximoEm - agora()) / 36e5 * 10) / 10) : null;
-    return `<h3>⏳ O tempo não para</h3><div class="card tr-card">
+    return `<section class="ov-card ovl2-card ovl2-anexo tr-card"><h3 class="ovl2-t">⏳ O tempo não para</h3>
       <p class="mini">Ligado, a sua vida envelhece 1 ano a cada tantas horas reais, quando você abre o app (até ${MAX_POR_ABERTURA} anos por vez). As decisões esperam você voltar. Não vale na Vida do Dia.</p>
-      <div class="seg">${[[false, 'Desligado'], [true, 'Ligado']].map(([v, n]) => `<button data-tr-on="${v ? 1 : 0}" class="${e.on === v ? 'sel' : ''}">${n}</button>`).join('')}</div>
-      ${e.on ? `<p class="mini">1 ano a cada:</p><div class="seg">${OPCOES_HORAS.map((h) => `<button data-tr-h="${h}" class="${e.horas === h ? 'sel' : ''}">${h}h</button>`).join('')}</div>
+      <div class="seg">${[[false, 'Desligado'], [true, 'Ligado']].map(([v, n]) => `<button data-tr-on="${v ? 1 : 0}" class="${e.on === v ? 'sel' : ''}" aria-pressed="${e.on === v}">${e.on === v ? '✓ ' : ''}${n}</button>`).join('')}</div>
+      ${e.on ? `<p class="mini">1 ano a cada:</p><div class="seg">${OPCOES_HORAS.map((h) => `<button data-tr-h="${h}" class="${e.horas === h ? 'sel' : ''}" aria-pressed="${e.horas === h}">${e.horas === h ? '✓ ' : ''}${h}h</button>`).join('')}</div>
         ${prox !== null ? `<p class="mini">Próximo ano em ~${String(prox).replace('.', ',')}h.</p>` : ''}` : ''}
       ${e.total ? `<p class="mini">O relógio já fez ${e.total} anos passarem.</p>` : ''}
-    </div>`;
+    </section>`;
   }
 
   // conquista

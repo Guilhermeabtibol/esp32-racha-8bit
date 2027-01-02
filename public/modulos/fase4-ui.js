@@ -41,7 +41,7 @@
   // ---------- seções recolhíveis (o estado aberto sobrevive ao render)
   const abertos = new Set();
   function det(id, ic, titulo, resumo, corpo) {
-    return `<details class="secao f4-sec" data-f4="${id}"${abertos.has(id) ? ' open' : ''}>
+    return `<details class="secao ov-card ovl2-det f4-sec" data-f4="${id}"${abertos.has(id) ? ' open' : ''}>
       <summary><h3>${ic} ${titulo}</h3>${resumo ? `<span class="mini">${resumo}</span>` : ''}</summary>
       <div class="f4-corpo">${corpo}</div></details>`;
   }
@@ -125,7 +125,7 @@
     const est = api('TESTAMENTO', 'estado') || {};
     if (!pode) {
       if (V.idade < 45) return '';
-      return det('testamento', '📜', 'Testamento', '🔒 a partir dos 55', '<p class="mini f4-trava">O testamento abre depois dos 55 anos ou depois de um diagnóstico grave. Sem testamento, a herança vai para o inventário, que consome parte do patrimônio e demora anos.</p>');
+      return `<section class="ov-card ov-check tm-check bloq"><h2>📜 Testamento</h2><p>🔒 Abre a partir dos 55 anos ou depois de um diagnóstico grave. Sem testamento, a herança vai para o inventário, que consome parte do patrimônio e demora anos.</p></section>`;
     }
     const hs = herdeiros(), ps = pesos(hs, est), norm = partesNorm(ps) || {};
     const p = previa(), liq = liquido(p);
@@ -153,10 +153,19 @@
         ${seguroVidaNoSeguros() ? '' : `<div class="tm-f"><b>🛡️ Seguro de vida</b><span class="mini">Paga direto aos herdeiros, fora do inventário.</span>
           <button class="btn small" data-tm="seguro" aria-pressed="${!!est.seguro}">${est.seguro ? '✓ Ativo · cancelar' : 'Contratar'}</button></div>`}
       </div>`;
-    const resumo = est.feito ? '✓ registrado' : '⚠️ sem testamento';
-    return det('testamento', '📜', 'Testamento', resumo, `${folha}${conta}
-      <button class="btn primary tm-salvar" data-tm="salvar">📜 ${est.feito ? 'Atualizar testamento' : 'Registrar testamento'}</button>
-      ${ferramentas}`);
+    // cartão-lista com checklist (sistema §4.5): o estado sempre em símbolo e texto
+    const segVida = !!est.seguro || lista(api('SEGUROS', 'lista')).some((x) => x && x.ativo && (x.id === 'vida' || /vida/i.test(txt(x.nome))));
+    const linha = (rot, ok, sim, nao) => `<li><span>${rot}</span><b class="${ok ? 'ok' : 'falta'}">${ok ? `✓ ${sim}` : `! ${nao}`}</b></li>`;
+    const aberto = abertos.has('testamento');
+    return `<section class="ov-card ov-check tm-check" aria-labelledby="tmTit">
+      <h2 id="tmTit">📜 Testamento</h2>
+      <p>${est.feito ? 'Registrado. Dá para mudar a divisão quando quiser.' : 'Sem testamento, a herança vai para o inventário: consome parte do patrimônio e demora anos.'}</p>
+      <ul>${linha('Herdeiros definidos', !!est.feito, 'Pronto', 'Falta')}${linha('Holding familiar', !!est.holding, 'Montada', 'Não tem')}${linha('Seguro de vida', segVida, 'Ativo', 'Não tem')}</ul>
+      <details class="tm-det" data-f4="testamento"${aberto ? ' open' : ''}><summary class="ov-bt pri">${est.feito ? '📜 Mudar a divisão' : '📜 Fazer o testamento'}</summary>
+        <div class="f4-corpo">${folha}${conta}
+        <button class="btn primary tm-salvar" data-tm="salvar">📜 ${est.feito ? 'Atualizar testamento' : 'Registrar testamento'}</button>
+        ${ferramentas}</div></details>
+    </section>`;
   }
   // atualiza % e valores ao arrastar, sem redesenhar a tela
   function aoArrastar(inp) {
@@ -197,7 +206,7 @@
     if (!xs.length || V.idade < 18) return '';
     const at = xs.filter((x) => x.ativo), tot = at.reduce((a, x) => a + num(x.premio), 0);
     return det('seguros', '🛡️', 'Seguros', at.length ? `${at.length} ${at.length === 1 ? 'ativo' : 'ativos'} · ${fc(tot)}/ano` : 'nenhum ativo',
-      `<div class="list">${xs.map((x) => `<div class="item f4-seg${x.ativo ? ' ativo' : ''}">
+      `<div class="ov-lista">${xs.map((x) => `<div class="ov-item f4-seg${x.ativo ? ' ativo' : ''}">
         <span class="f4-ic" aria-hidden="true">${esc(txt(x.ic) || '🛡️')}</span>
         <div class="grow"><b>${esc(txt(x.nome) || x.id)}${x.ativo ? ' <span class="tag ok">ativo</span>' : ''}</b>
           <span class="mini">${fc(x.premio)}/ano${x.cobre ? ` · cobre ${esc(txt(x.cobre))}` : ''}</span>
@@ -214,15 +223,15 @@
     const tipos = lista(api('OBRAS', 'tipos')).filter((t) => t && t.id !== undefined);
     if (!obras.length && !tipos.length) return '';
     const emObra = obras.filter((o) => !o.inaugurada);
-    const minhas = obras.length ? `<div class="list f4-obras">${obras.map((o) => {
+    const minhas = obras.length ? `<div class="ov-lista f4-obras">${obras.map((o) => {
       const p = o.inaugurada ? 100 : pct(o.pct !== undefined ? o.pct : o.prog);
-      return `<div class="item f4-obra${o.inaugurada ? ' pronta' : ''}"><span class="f4-ic" aria-hidden="true">${esc(txt(o.ic || o.icone) || '🏗️')}</span>
+      return `<div class="ov-item f4-obra${o.inaugurada ? ' pronta' : ''}"><span class="f4-ic" aria-hidden="true">${esc(txt(o.ic || o.icone) || '🏗️')}</span>
         <div class="grow"><b>${esc(txt(o.nome) || 'Obra')}</b>
           <span class="mini">${o.inaugurada ? `✓ Inaugurada${o.ano ? ` em ${esc(txt(o.ano))}` : ''}` : esc([o.fase ? txt(o.fase) : '', `${p}% pronta`, typeof o.anos === 'number' ? `faltam ${o.anos} ${o.anos === 1 ? 'ano' : 'anos'}` : ''].filter(Boolean).join(' · '))}${o.cidade ? ` · 📍 ${esc(txt(o.cidade))}` : ''}</span>
           ${o.inaugurada ? '' : `<span class="dv-barra f4-obra-b" aria-hidden="true"><i style="width:${p}%"></i></span>`}</div></div>`;
     }).join('')}</div>` : '';
     const novas = tipos.length ? `<h4 class="f4-h4">Financiar uma obra</h4><p class="mini f4-exp">Parcelas anuais, marcos de obra e, no fim, o seu nome na cidade.</p>
-      <div class="list">${tipos.map((t) => `<div class="item f4-tipo"><span class="f4-ic" aria-hidden="true">${esc(txt(t.ic || t.icone) || '🏗️')}</span>
+      <div class="ov-lista">${tipos.map((t) => `<div class="ov-item f4-tipo"><span class="f4-ic" aria-hidden="true">${esc(txt(t.ic || t.icone) || '🏗️')}</span>
         <div class="grow"><b>${esc(txt(t.nome))}</b><span class="mini">${esc([t.custo ? fc(t.custo) : '', typeof t.anos === 'number' ? `${t.anos} anos de obra` : '', txt(t.desc)].filter(Boolean).join(' · '))}</span></div>
         <button class="btn small" data-f4-obra="${esc(txt(t.id))}">Iniciar</button></div>`).join('')}</div>` : '';
     return det('obras', '🏛️', 'Obras', emObra.length ? `${emObra.length} em andamento` : obras.length ? `${obras.length} ${obras.length === 1 ? 'pronta' : 'prontas'}` : 'seu legado na cidade', minhas + novas);
@@ -254,13 +263,14 @@
     const em = (sub) => !inv || inv === sub;
     let h = '';
     if (em('bens')) h += tente(secaoTestamento, '');
-    if (em('resumo')) h += tente(secaoSeguros, '');
+    if (!inv) h += tente(secaoSeguros, '');   // com a aba Finanças: cartão 🛡️ Seguros do Resumo → Investir › Seguros
     // com a aba Finanças, obras e previdência já são cartões do Investir (investir-ui.js)
     if (!inv) h += tente(secaoObras, '') + tente(secaoPrevidencia, '');
-    return h ? `<section class="f4-bens">${!inv ? '<h3 class="grupo">🧭 Planejamento</h3>' : ''}${h}</section>` : '';
+    return h ? `<section class="f4-bens ovl2-anexo">${!inv ? '<h3 class="grupo">🧭 Planejamento</h3>' : ''}${h}</section>` : '';
   }
 
   function ligar() {
+    $$('[data-f4-ir="testamento"]').forEach((b) => (b.onclick = abrirTestamento));
     if (!V || tab !== 'bens') return;
     $$('details[data-f4]').forEach((d) => d.addEventListener('toggle', () => { if (d.open) abertos.add(d.dataset.f4); else abertos.delete(d.dataset.f4); }));
     $$('[data-tm-peso]').forEach((i) => (i.oninput = () => aoArrastar(i)));
@@ -317,7 +327,7 @@
     if (sh.querySelector('.cp-cab')) return;
     const h = sh.querySelector('h2');
     (h || sh.firstChild).insertAdjacentHTML('beforebegin', `<div class="cp-cab"><b>CIFRA</b><span>A revista do dinheiro · ${esc(txt(typeof anoAtual === 'function' ? tente(anoAtual, '') : ''))}</span></div>
-      <div class="cp-foto" aria-hidden="true"><span>${typeof avatar === 'function' && V ? tente(() => avatar(V.sexo, V.idade), '🧑') : '🧑'}</span></div>`);
+      <div class="cp-foto" aria-hidden="true"><span>${typeof rosto === 'function' && V ? tente(() => rosto(V, 56), '🧑') : typeof avatar === 'function' && V ? tente(() => avatar(V.sexo, V.idade), '🧑') : '🧑'}</span></div>`);
   }
   function decorarLeao(sh) {
     if (sh.querySelector('.le-cab')) return;
@@ -349,6 +359,24 @@
       if (box && 'MutationObserver' in window) new MutationObserver(() => Promise.resolve().then(decorarModal)).observe(box, { childList: true });
     },
   });
+
+  // 📜 cartão "Testamento" para a grade da Família (L1) e atalho para a folha
+  function cartaoTestamento() {
+    if (!V || V.morto || !globalThis.TESTAMENTO || V.idade < 18 || !globalThis.OVUI) return '';
+    const est = api('TESTAMENTO', 'estado') || {}, pode = !!api('TESTAMENTO', 'pode');
+    const sub = est.feito ? `✓ Feito${typeof est.ano === 'number' ? ` em ${est.ano}` : ''}` : pode ? 'Ainda não feito' : '🔒 a partir dos 55';
+    return OVUI.cartao({ ic: '📜', tit: 'Testamento', sub, sec: 'familia', attrs: 'data-f4-ir="testamento"', selo: !est.feito && pode ? '!' : '', seloCls: 'alerta', seloRot: 'Testamento ainda não feito' });
+  }
+  function abrirTestamento() {
+    if (!V || modalAberto) return;
+    abertos.add('testamento');
+    tab = 'bens';
+    if (typeof SUB !== 'undefined') SUB.financas = 'bens';
+    render();
+    const el = document.querySelector('.tm-check');
+    if (el && el.scrollIntoView) tente(() => el.scrollIntoView({ block: 'start' }), null);
+  }
+  globalThis.FASE4_UI = { cartaoTestamento, abrirTestamento };
 
   // usado pelos testes
   globalThis.__fase4UI = { secaoBens, secaoTestamento, secaoSeguros, secaoObras, secaoPrevidencia, decorarModal, partesNorm };

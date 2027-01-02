@@ -46,7 +46,7 @@ const EMPREGOS = [
   { id: 'entrega',   nome: 'Entregas por aplicativo', icone: '🛵', idade: [18, 99], form: 0, cnh: true,
     cargos: [['Entregador', 26000], ['Entregador nível ouro', 34000]] },
   { id: 'loja',      nome: 'Comércio', icone: '🛍️', idade: [18, 99], form: 2,
-    cargos: [['Vendedor', 26000], ['Vendedor sênior', 36000], ['Gerente de vendas', 68000], ['Gerente regional', 120000]] },
+    cargos: [['Vendedor', 26000], ['Vendedor sênior', 36000], ['Gerente de vendas', 68000], ['Gerente regional', 120000], ['Diretor comercial', 230000], ['CEO', 520000]] },
   { id: 'oficina',   nome: 'Oficina mecânica', icone: '🔧', idade: [16, 99], form: 1,
     cargos: [['Ajudante de mecânico', 21000], ['Mecânico', 36000], ['Preparador de motores', 60000], ['Chefe de oficina', 90000]] },
   { id: 'recepcao',  nome: 'Recepção', icone: '🛎️', idade: [18, 99], form: 2,
@@ -60,13 +60,13 @@ const EMPREGOS = [
   { id: 'enfermeiro', nome: 'Hospital', icone: '🩺', idade: [22, 99], form: 3, curso: 'enf',
     cargos: [['Técnico de enfermagem', 42000], ['Enfermeiro', 68000], ['Enfermeiro chefe', 98000]] },
   { id: 'dev',       nome: 'Empresa de tecnologia', icone: '💻', idade: [20, 99], form: 3, curso: 'comp',
-    cargos: [['Estagiário de TI', 24000], ['Programador júnior', 62000], ['Programador pleno', 110000], ['Programador sênior', 175000], ['Tech lead', 260000]] },
+    cargos: [['Estagiário de TI', 24000], ['Programador júnior', 62000], ['Programador pleno', 110000], ['Programador sênior', 175000], ['Tech lead', 260000], ['CTO', 450000], ['CEO', 820000]] },
   { id: 'engenheiro', nome: 'Montadora de carros', icone: '🏭', idade: [22, 99], form: 3, curso: 'eng',
-    cargos: [['Engenheiro trainee', 70000], ['Engenheiro', 120000], ['Engenheiro sênior', 180000], ['Diretor de engenharia', 320000]] },
+    cargos: [['Engenheiro trainee', 70000], ['Engenheiro', 120000], ['Engenheiro sênior', 180000], ['Diretor de engenharia', 320000], ['COO (diretor de operações)', 480000], ['CEO', 900000]] },
   { id: 'advogado',  nome: 'Escritório de advocacia', icone: '⚖️', idade: [22, 99], form: 3, curso: 'dir', prova: { intel: 55 },
     cargos: [['Advogado júnior', 65000], ['Advogado', 115000], ['Sócio', 280000], ['Desembargador', 450000]] },
   { id: 'medico',    nome: 'Hospital (médico)', icone: '🥼', idade: [24, 99], form: 3, curso: 'med',
-    cargos: [['Médico residente', 85000], ['Médico', 190000], ['Especialista', 320000], ['Chefe de cirurgia', 520000]] },
+    cargos: [['Médico residente', 85000], ['Médico', 190000], ['Especialista', 320000], ['Chefe de cirurgia', 520000], ['Diretor clínico', 640000], ['CEO', 950000]] },
   { id: 'gestor',    nome: 'Empresa', icone: '📈', idade: [22, 99], form: 3, curso: 'adm',
     cargos: [['Analista', 55000], ['Coordenador', 90000], ['Gerente', 150000], ['Diretor', 280000], ['CEO', 700000]] },
 ];
@@ -734,3 +734,21 @@ EVENTOS.push(
         { t: 'Ligar de vez em quando', f: () => { p.rel = clamp(p.rel - 2); return `Você ligou umas três vezes no ano. ${p.nome} disse que entendia.`; } },
       ] }; } },
 );
+
+// =====================================================================
+//  Fase 5 · G2 · Da carreira a CEO (modulos/carreira2.js)
+// =====================================================================
+// Requisitos para subir aos cargos de diretoria e presidência do setor privado.
+// chave: id do emprego → { índice do cargo em cargos: requisitos }.
+//   anos: anos de casa somados neste emprego (V.exp); desemp: desempenho mínimo;
+//   pos: nº de pós concluídas, ou lista de ids exigidos (ex.: ['mba']);
+//   idioma: fluência mínima (%) em algum idioma estrangeiro (V.local.idiomas);
+//   intel: inteligência mínima; c: cargo C-level (vaga única: o conselho escolhe entre os candidatos).
+// Cargos sem entrada aqui seguem a regra de sempre do app.js (desempenho + 2 anos no cargo).
+const CARGOS_TOPO = {
+  gestor:     { 3: { anos: 8, desemp: 72, pos: 1 }, 4: { anos: 14, desemp: 80, pos: ['mba'], idioma: 60, intel: 60, c: true } },
+  dev:        { 4: { anos: 8, desemp: 70 }, 5: { anos: 12, desemp: 76, pos: 1, idioma: 55, c: true }, 6: { anos: 16, desemp: 80, pos: ['mba'], idioma: 60, intel: 62, c: true } },
+  engenheiro: { 3: { anos: 9, desemp: 72, pos: 1 }, 4: { anos: 13, desemp: 76, pos: 1, idioma: 50, c: true }, 5: { anos: 17, desemp: 80, pos: ['mba'], idioma: 60, intel: 60, c: true } },
+  loja:       { 3: { anos: 6, desemp: 70 }, 4: { anos: 10, desemp: 74, pos: 1 }, 5: { anos: 15, desemp: 80, pos: ['mba'], idioma: 50, intel: 55, c: true } },
+  medico:     { 4: { anos: 14, desemp: 76, pos: 1 }, 5: { anos: 18, desemp: 80, pos: ['mba'], intel: 68, c: true } },
+};

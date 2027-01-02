@@ -44,6 +44,9 @@
   const fxDe = (p) => p.fx || (p.fx = novoFx(p));
 
   function escolherCurso(x) {
+    // G4 (familia2.js): o sonho do filho puxa o curso, se der para passar
+    const quer = globalThis.FAMILIA2 && FAMILIA2.cursoDoSonho ? cursoPorId(FAMILIA2.cursoDoSonho(x)) : null;
+    if (quer && x.intel >= quer.dif - 15) return quer;
     const ids = x.intel > 75 ? ['med', 'dir', 'eng', 'comp'] : x.intel > 55 ? ['adm', 'enf', 'comp', 'dir', 'eng'] : ['ped', 'edf', 'adm', 'enf'];
     return cursoPorId(pick(ids)) || pick(CURSOS);
   }
@@ -180,6 +183,10 @@
     if (netos) linhas.push(`👶 ${netos} ${netos === 1 ? 'filho' : 'filhos'}`);
     if (x.pagarFacul && !x.facul && x.form < 3) linhas.push('🤝 Você prometeu pagar a faculdade');
     if (x.mesada) linhas.push('💵 Recebe mesada');
+    const f2 = globalThis.FAMILIA2 && FAMILIA2.filho ? FAMILIA2.filho(p) : null;   // G4: talento e sonho
+    if (f2 && f2.talento) linhas.push(`${f2.talento.ic} Talento: ${esc(f2.talento.nome)} (${f2.talento.nivel}%)${f2.incentivo ? ' · com aulas' : ''}`);
+    if (f2 && f2.sonho) linhas.push(`${f2.sonho.ic} Sonho: ${esc(f2.sonho.nome)}${f2.sonho.ok ? ' ✓ realizado' : ''}`);
+    if (p.adotado) linhas.push('🧸 Adotado(a)');
     const at = [['intel', '🧠 Inteligência'], ['saude', '❤️ Saúde'], ['beleza', '✨ Aparência'], ['feliz', '😊 Felicidade']];
     return `<div class="fam-ficha"><p class="mini">${rotulo(p)} · ${p.idade} ${p.idade === 1 ? 'ano' : 'anos'}</p>
       <div class="stat"><span>Relação</span>${barra(p.rel)}<b>${p.rel}%</b></div>
@@ -207,6 +214,7 @@
       ? { t: '💵 Cortar a mesada', f: () => { x.mesada = false; p.rel = clamp(p.rel - 6); return `Você cortou a mesada de ${p.nome}.`; } }
       : { t: '💵 Dar mesada (R$ 200/mês)', f: () => { x.mesada = true; p.rel = clamp(p.rel + 4); return `${p.nome} vai receber mesada todo mês.`; } });
     if (i >= 18) op.push({ t: '💸 Dar R$ 10 mil', off: V.dinheiro < 10000, f: () => { if (!lim()) return ''; din(-10000); x.poupanca += 10000; p.rel = clamp(p.rel + 8); return `Você deu R$ 10.000 para ${p.nome}.`; } });
+    if (x.talento && i < 25 && globalThis.FAMILIA2) op.push({ t: x.incentivo ? '🌟 Parar as aulas do talento' : `🌟 Incentivar o talento (${fmtCurto(3000)}/ano)`, off: !x.incentivo && V.dinheiro < 3000, f: () => FAMILIA2.incentivar(p.id) });
     op.push({ t: '💬 Conversar', f: () => lim() ? (p.rel = clamp(p.rel + R(3, 7)), x.feliz = clamp(x.feliz + 3), `Você e ${p.nome} conversaram sobre ${pick(['a escola', 'o futuro', 'amigos', 'sonhos', 'a vida', 'futebol'])}.`) : '' });
     if (i >= 3 && i < 18) op.push({ t: '🚫 Colocar de castigo', f: () => lim() ? (x.nota = clamp(x.nota + R(0, 4)), p.rel = clamp(p.rel - R(4, 10)), x.feliz = clamp(x.feliz - 5), `${p.nome} ficou de castigo, sem celular.`) : '' });
     op.push({ t: '👥 Mais opções', f: () => { rodar(() => original(p.id)); return ''; } });

@@ -22,31 +22,20 @@
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="investir.css">
+  <link rel="stylesheet" href="ui-modulos.css">
 </head>
 <body>
-  <header class="topbar hud hidden">
-    <div class="hud-din">
-      <b id="hDin" class="money"></b>
-      <small id="hRenda" class="renda"></small>
-    </div>
-    <div class="hud-data"><b id="hData"></b><small id="hIdade"></small></div>
-    <button id="cfgBtn" class="icon-btn" aria-label="Ajustes">⚙️</button>
-    <div id="hChips" class="chips" aria-label="Atributos"></div>
-  </header>
+  <main id="view" tabindex="-1"></main>
 
-  <main id="view"></main>
-
-  <nav class="tabbar hidden">
-    <button data-tab="vida"><span>📖</span>Vida</button>
-    <button data-tab="carreira"><span>💼</span>Carreira</button>
-    <div class="tempo-grupo">
-      <button id="pularBtn" class="pular" aria-pressed="false" aria-label="Pular calmaria: o tempo corre sozinho até algo acontecer"><span>⏩</span><b class="pl-t">Pular</b></button>
-      <button id="ageBtn" class="age" aria-label="Envelhecer um ano"><span>＋</span>1 ano</button>
-    </div>
-    <button data-tab="pessoas"><span>👪</span>Pessoas</button>
-    <button data-tab="bens"><span>🏠</span>Bens</button>
-    <button data-tab="fazer"><span>🎯</span>Fazer</button>
+  <!-- tabbar de 5 posições (docs/design/sistema.md §3): os ids internos das abas não mudam -->
+  <nav class="tabbar hidden" aria-label="Seções">
+    <button class="t" data-tab="vida"><span aria-hidden="true">📖</span>Início</button>
+    <button class="t" data-tab="carreira"><span aria-hidden="true">💼</span>Carreira</button>
+    <button id="ageBtn" class="age" aria-label="Envelhecer um ano"><span class="age-n"><b aria-hidden="true">＋</b>1 ano</span><span class="age-p"><b aria-hidden="true">⏸</b>Parar</span></button>
+    <button class="t" data-tab="bens"><span aria-hidden="true">💰</span>Finanças</button>
+    <button class="t" data-tab="pessoas"><span aria-hidden="true">👪</span>Família</button>
   </nav>
 
   <div id="modal" class="modal hidden"></div>
@@ -96,6 +85,10 @@
   <script src="modulos/epocas.js"></script>
   <script src="modulos/album.js"></script>
   <script src="modulos/seguros.js"></script>
+  <script src="modulos/avatar.js"></script>
+  <script src="modulos/carreira2.js"></script>
+  <script src="modulos/familia2.js"></script>
+  <script src="modulos/empresa2.js"></script>
   <script src="modulos/balanco-ui.js"></script>
   <script src="modulos/investir.js"></script>
   <script src="modulos/investir-ui.js"></script>

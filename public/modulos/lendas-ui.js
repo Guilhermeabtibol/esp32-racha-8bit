@@ -74,7 +74,7 @@
     const sel = origemEscolhida();
     const livres = ls.filter((o) => !o.bloqueada || deusLivre()).length;
     return `<section class="og-sec" aria-label="Cartas de origem">
-      <div class="og-cab"><h3>🃏 De onde você vem</h3><span class="mini">${livres}/${ls.length} liberadas</span></div>
+      <div class="og-cab"><h3 class="ov-h">🃏 De onde você vem</h3><span class="mini">${livres}/${ls.length} liberadas</span></div>
       <div class="og-trilho" role="group" aria-label="Escolha uma origem">${ls.map((o) => cartaOrigem(o, sel)).join('')}</div>
       <p class="og-escolha mini" aria-live="polite">${rotuloEscolha(ls, sel)}</p>
     </section>`;
@@ -143,7 +143,7 @@
     const temNota = typeof i.notaDinastia === 'number' && isFinite(i.notaDinastia);
     const casa = i.casa && typeof i.casa === 'object' && i.casa.nome ? txt(i.casa.nome) : '';
     const rixa = i.rixa && typeof i.rixa === 'object' && i.rixa.familia ? i.rixa : null;
-    return `<section class="dn-sec"><div class="card dn-card">
+    return `<section class="dn-sec ovl2-anexo"><div class="ov-card dn-card">
       <div class="dn-topo"><span class="dn-brasao" aria-hidden="true"><span>${esc(inicial(i.sobrenome))}</span></span>
         <div class="grow"><span class="mini">🏰 Dinastia</span><b>Família ${esc(txt(i.sobrenome))}</b></div>
         ${temNota ? `<span class="dn-nota" aria-label="Nota da dinastia: ${Math.round(i.notaDinastia)}"><b>${Math.round(i.notaDinastia)}</b><small>nota</small></span>` : ''}</div>
@@ -172,8 +172,8 @@
     if (!ops.length || !herdeiros.length) return '';
     const sel = cartaPendenteId();
     const escolhida = ops.find((o) => txt(o.id) === sel);
-    return `<section class="ct-sec" aria-label="Carta para o(a) herdeiro(a)">
-      <h3>✉️ Deixe uma carta para quem continua</h3>
+    return `<section class="ct-sec ov-card ovl2-card" aria-label="Carta para o(a) herdeiro(a)">
+      <h3 class="ovl2-t">✉️ Carta para quem continua</h3>
       <p class="mini ct-expl">Escolha uma lição. Ela chega junto com a herança e vira um pequeno empurrão para a próxima geração.</p>
       <div class="ct-ops">${ops.map((o) => {
         const on = txt(o.id) === sel;
@@ -209,7 +209,7 @@
     const i = dinastia();
     if (!i || num(i.geracoes, 1) < 2) return '';
     const temNota = typeof i.notaDinastia === 'number' && isFinite(i.notaDinastia);
-    return `<div class="card dn-morte"><span class="dn-brasao mini-b" aria-hidden="true"><span>${esc(inicial(i.sobrenome))}</span></span>
+    return `<div class="ov-card dn-morte"><span class="dn-brasao mini-b" aria-hidden="true"><span>${esc(inicial(i.sobrenome))}</span></span>
       <div class="grow"><span class="mini">🏰 Dinastia ${esc(txt(i.sobrenome))} · ${plural(Math.round(num(i.geracoes)), 'geração', 'gerações')}</span>
         <b>${esc(txt(i.rotuloReputacao) || 'Uma família com história')}</b></div>
       ${temNota ? `<span class="dn-nota" aria-label="Nota da dinastia: ${Math.round(i.notaDinastia)}"><b>${Math.round(i.notaDinastia)}</b><small>nota</small></span>` : ''}</div>`;
@@ -245,7 +245,7 @@
     const cump = ps.filter((p) => p.estado === 'cumprida'), queb = ps.filter((p) => p.estado === 'quebrada');
     const velhas = cump.concat(queb);
     const resumo = [cump.length ? `✓ ${cump.length} ${cump.length === 1 ? 'cumprida' : 'cumpridas'}` : '', queb.length ? `✗ ${queb.length} ${queb.length === 1 ? 'quebrada' : 'quebradas'}` : ''].filter(Boolean).join(' · ');
-    return `<div class="pm-bloco" role="group" aria-label="Promessas">
+    return `<div class="pm-bloco ov-card" role="group" aria-label="Promessas">
       <div class="pm-cab"><b>🤞 Promessas</b><span class="mini">${ativas.length ? `${ativas.length} de pé` : 'nenhuma de pé'}</span></div>
       ${ativas.length ? `<ul class="pm-lista">${ativas.map(itemPromessa).join('')}</ul>` : ''}
       ${velhas.length ? `<details class="pm-velhas"><summary>${resumo}</summary><ul class="pm-lista">${velhas.map(itemPromessa).join('')}</ul></details>` : ''}
@@ -258,7 +258,7 @@
     let p = e.pct;
     if (typeof p !== 'number' || !isFinite(p)) p = ms.length ? (ms.filter((m) => m.feito).length / ms.length) * 100 : 0;
     p = pct(p);
-    return `<div class="rd-card" role="group" aria-label="Volta por cima: ${p}%">
+    return `<div class="rd-card ov-card" role="group" aria-label="Volta por cima: ${p}%">
       <div class="rd-cab"><span class="rd-ic" aria-hidden="true">🌱</span><span class="grow"><b>Volta por cima</b><span class="mini">O fundo do poço também tem saída.</span></span><b class="rd-pct">${p}%</b></div>
       <span class="dv-barra rd-barra" aria-hidden="true"><i style="width:${p}%"></i></span>
       ${ms.length ? `<ul class="rd-marcos">${ms.map((m) => `<li class="${m.feito ? 'feito' : ''}"><i aria-hidden="true">${m.feito ? '✓' : ''}</i>${esc(txt(m.nome))}</li>`).join('')}</ul>` : ''}
@@ -294,6 +294,15 @@
       </div>`,
       opcoes: [{ t: 'Fechar', f: () => '' }],
     });
+  }
+  // era do mundo com as últimas manchetes, para a folha "Agora" (lá dentro não dá para abrir outra folha)
+  function blocoEra() {
+    const e = era();
+    if (!e) return '';
+    const ms = manchetes().slice().sort((a, b) => num(b.ano) - num(a.ano)).slice(0, 5);
+    return `<section class="ov-card ovl2-card mu-bloco"><h3 class="ovl2-t">${esc(txt(e.icone) || '🌎')} Era: ${esc(txt(e.nome))}</h3>
+      ${e.desc ? `<p class="mini ovl2-p">${esc(txt(e.desc))}</p>` : ''}
+      ${ms.length ? `<ol class="mu-jornal">${ms.map((m) => `<li><span class="mu-ano">${esc(txt(m.ano))}</span><span class="mu-m-ic" aria-hidden="true">${esc(txt(m.icone) || '📰')}</span><p>${esc(txt(m.texto))}</p></li>`).join('')}</ol>` : '<p class="mini ovl2-p">Nenhuma manchete marcante ainda.</p>'}</section>`;
   }
   function blocoVida() {
     if (!V || V.morto) return '';
@@ -507,9 +516,9 @@
   function secHistoria() {
     const fs = feitosHistoria();
     if (!fs.length) return '';
-    return `<h3>🌍 Você na História</h3>
+    return `<h3 class="ov-h">🌍 Você na História</h3>
       <p class="mini ld-dz-expl">Feitos que entraram nas manchetes do mundo e continuam lá nas vidas seguintes.</p>
-      <ol class="hs-jornal">${fs.slice(0, 30).map((f) => `<li class="${f.voce ? 'voce' : ''}"><span class="mu-ano">${esc(txt(f.ano))}</span><span aria-hidden="true">${esc(f.ic)}</span>
+      <ol class="hs-jornal ov-card">${fs.slice(0, 30).map((f) => `<li class="${f.voce ? 'voce' : ''}"><span class="mu-ano">${esc(txt(f.ano))}</span><span aria-hidden="true">${esc(f.ic)}</span>
         <div><p>${esc(f.manchete)}</p>${f.nome || (f.titulo && f.titulo !== f.manchete) ? `<small>${esc([f.titulo !== f.manchete ? f.titulo : '', f.nome].filter(Boolean).join(' · '))}</small>` : ''}</div></li>`).join('')}</ol>`;
   }
   // ---------- fase 4 · 🏛️ obras (OBRAS.lista e S.obras[cidade]) e fundações
@@ -532,46 +541,55 @@
   function secObras() {
     const os = obrasLegado();
     if (!os.length) return '';
-    return `<h3>🏛️ Obras e fundações</h3><div class="list ld-obras">${os.slice(0, 30).map((o) => `<div class="item"><span class="f4-ic" aria-hidden="true">${esc(o.ic)}</span>
-      <div class="grow"><b>${esc(o.nome)}</b><span class="mini">${esc([o.fundacao ? 'Fundação' : o.pronta ? 'Inaugurada' : '🏗️ Em obra', o.cidade ? `📍 ${o.cidade}` : '', o.quem, txt(o.ano)].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>`;
+    return `<h3 class="ov-h">🏛️ Obras e fundações</h3><div class="ov-lista ld-obras">${os.slice(0, 30).map((o) => `<div class="ov-item"><span class="i-av" aria-hidden="true">${esc(o.ic)}</span>
+      <div class="i-c"><b>${esc(o.nome)}</b><span>${esc([o.fundacao ? 'Fundação' : o.pronta ? 'Inaugurada' : '🏗️ Em obra', o.cidade ? `📍 ${o.cidade}` : '', o.quem, txt(o.ano)].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>`;
   }
 
   function telaLendas() {
     const rs = recordes(), vs = vidasS(), ds = dinastias();
     const nVidas = lista(S && S.cemiterio).length;
     const deuses = lista(S && S.cemiterio).filter((c) => c && c.deus);
-    const vidasDeus = deuses.length ? `<h3>✨ Vidas no Modo Deus</h3>
+    const U = globalThis.OVUI;
+    const h3 = (t) => `<h3 class="ov-h">${t}</h3>`;
+    const vazio = (t) => `<div class="ov-card ld-vazio"><p class="mini ovl2-p">${t}</p></div>`;
+    const vidasDeus = deuses.length ? `${h3('✨ Vidas no Modo Deus')}
       <p class="mini ld-dz-expl">Vividas com poderes: ficam na memória, mas fora dos recordes e da galeria.</p>
-      <div class="list ld-dz">${deuses.slice(0, 20).map((c) => `<div class="item dz-vida"><span class="dz-marca-g" aria-hidden="true">✨</span>
-        <div class="grow"><b>${esc(txt(c.nome))}</b><span class="mini">${esc([c.nasc && c.morte ? `${c.nasc}–${c.morte}` : '', typeof c.idade === 'number' ? anosTxt(c.idade) : '', txt(c.titulo || c.cargo)].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>` : '';
-    const placas = rs.map((r) => `<div class="ld-placa"><span class="ld-p-ic" aria-hidden="true">${esc(r.icone)}</span>
-      <span class="ld-p-rot">${esc(r.rotulo)}</span><b class="ld-p-val">${esc(r.valor)}</b>
-      <span class="ld-p-quem">${esc(r.nome || '—')}</span>
-      ${r.titulo || r.ano ? `<span class="mini ld-p-sub">${esc([r.titulo ? `“${r.titulo}”` : '', txt(r.ano)].filter(Boolean).join(' · '))}</span>` : ''}</div>`).join('');
+      <div class="ov-lista ld-dz">${deuses.slice(0, 20).map((c) => `<div class="ov-item dz-vida"><span class="i-av" aria-hidden="true">✨</span>
+        <div class="i-c"><b>${esc(txt(c.nome))}</b><span>${esc([c.nasc && c.morte ? `${c.nasc}–${c.morte}` : '', typeof c.idade === 'number' ? anosTxt(c.idade) : '', txt(c.titulo || c.cargo)].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>` : '';
+    // destaque: a maior lenda (o recorde de nota, senão o primeiro)
+    const top = rs.find((r) => /nota|melhor/i.test(r.chave)) || rs[0];
+    const letraTop = vs.length && top && vs.some((v) => v.nome === top.nome) ? 'S' : '';
+    const destaque = top ? `<section class="ov-destaque ld-maior" aria-labelledby="ldTop">
+      <div class="d-eti">👑 A maior lenda · ${esc(top.rotulo)}</div>
+      <div class="ld-m-l">${letraTop ? `<span class="ld-S-grande" aria-label="vida S">S</span>` : `<span class="ld-S-grande" aria-hidden="true">${esc(top.icone)}</span>`}
+        <div><h2 id="ldTop">${esc(top.nome || '—')}</h2><p>${esc(top.valor)}${top.titulo ? ` · “${esc(top.titulo)}”` : ''}${top.ano ? ` · ${esc(txt(top.ano))}` : ''}</p></div></div></section>` : '';
+    const placas = rs.map((r) => `<div class="ov-cartao ld-placa" role="group" aria-label="${esc(r.rotulo)}: ${esc(r.valor)}, ${esc(r.nome || '—')}">
+      <span class="c-ic" aria-hidden="true">${esc(r.icone)}</span><span class="c-sub ld-p-rot">${esc(r.rotulo)}</span><span class="c-tit ld-p-val">${esc(r.valor)}</span>
+      <span class="c-sub ld-p-quem">${esc(r.nome || '—')}${r.ano ? ` · ${esc(txt(r.ano))}` : ''}</span></div>`).join('');
     const estatuas = vs.map((v) => `<div class="ld-estatua"><div class="ld-busto" aria-hidden="true"><span>${esc(txt(v.icone) || '🗿')}</span></div>
       <div class="ld-pedestal"><span class="ld-S" aria-hidden="true">S</span><b>${esc(txt(v.nome))}</b>
         ${v.titulo ? `<i>${esc(txt(v.titulo))}</i>` : ''}<span class="mini">${[typeof v.nota === 'number' ? `${Math.round(v.nota)}/100` : '', txt(v.ano)].filter(Boolean).join(' · ')}</span></div></div>`).join('');
-    const fams = ds.map((d) => `<div class="item ld-din${d.atual ? ' atual' : ''}"><span class="dn-brasao mini-b" aria-hidden="true"><span>${esc(inicial(d.sobrenome))}</span></span>
-      <div class="grow"><b>Família ${esc(d.sobrenome)}${d.atual ? ' <span class="tag ok">viva</span>' : ''}</b>
-        <span class="mini">${plural(d.geracoes, 'geração', 'gerações')}${d.rotulo ? ` · ${esc(d.rotulo)}` : ''}</span>
+    const fams = ds.map((d) => `<div class="ov-item ld-din${d.atual ? ' atual' : ''}"><span class="dn-brasao mini-b" aria-hidden="true"><span>${esc(inicial(d.sobrenome))}</span></span>
+      <div class="i-c"><b>Família ${esc(d.sobrenome)}${d.atual ? ' <span class="tag ok">● viva</span>' : ''}</b>
+        <span>${plural(d.geracoes, 'geração', 'gerações')}${d.rotulo ? ` · ${esc(d.rotulo)}` : ''}</span>
         <span class="ld-gens" aria-hidden="true">${'<i></i>'.repeat(Math.min(12, Math.max(1, d.geracoes)))}</span></div>
       ${typeof d.nota === 'number' ? `<span class="dn-nota"><b>${d.nota}</b><small>nota</small></span>` : ''}</div>`).join('');
-    return `<section class="ld-tela">
-      <div class="ld-hero"><button class="btn small ld-voltar" data-ld-voltar aria-label="Voltar">‹ Voltar</button>
-        <div class="ld-frontao" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <h1>🏛️ Mural de Lendas</h1>
-        <p class="muted">Tudo o que já se viveu neste aparelho fica gravado aqui.</p>
-        <div class="ld-nums"><span><b>${nVidas}</b>${nVidas === 1 ? 'vida' : 'vidas'}</span><span><b>${vs.length}</b>${vs.length === 1 ? 'vida S' : 'vidas S'}</span><span><b>${ds.length}</b>${ds.length === 1 ? 'dinastia' : 'dinastias'}</span></div></div>
-      <h3>🏅 Recordes</h3>
-      ${placas ? `<div class="ld-placas">${placas}</div>` : '<div class="card ld-vazio">Nenhum recorde ainda. Viva uma vida inteira e ela entra para a história.</div>'}
-      <h3>🗿 Galeria das vidas S</h3>
-      ${estatuas ? `<div class="ld-galeria">${estatuas}</div>` : '<div class="card ld-vazio">Nenhuma vida S ainda. O primeiro pedestal espera por você.</div>'}
-      <h3>🏰 Dinastias</h3>
-      ${fams ? `<div class="list ld-dinastias">${fams}</div>` : '<div class="card ld-vazio">Nenhuma família passou de geração ainda. Tenha filhos e continue a história.</div>'}
+    const hero = U ? U.hero({ sec: 'memoria', cls: 'ld-hero-n', voltar: { attr: 'data-ld-voltar', rot: 'Voltar' }, titulo: '🏛️ Mural de Lendas',
+      sub: `${nVidas} ${nVidas === 1 ? 'vida vivida' : 'vidas vividas'} neste aparelho · ${vs.length} ${vs.length === 1 ? 'vida S' : 'vidas S'} · ${ds.length} ${ds.length === 1 ? 'dinastia' : 'dinastias'}` }) : '';
+    return `<section class="ld-tela ovl2-tela" data-sec="memoria">${hero}
+      <div class="ov-corpo ovl2-corpo">
+      ${destaque}
+      ${h3('🏅 Recordes')}
+      ${placas ? `<div class="ov-grade tres ld-placas">${placas}</div>` : vazio('Nenhum recorde ainda. Viva uma vida inteira e ela entra para a história.')}
+      ${h3('🗿 Galeria das vidas S')}
+      ${estatuas ? `<div class="ld-galeria">${estatuas}</div>` : vazio('Nenhuma vida S ainda. O primeiro pedestal espera por você.')}
+      ${h3('🏰 Dinastias')}
+      ${fams ? `<div class="ov-lista ld-dinastias">${fams}</div>` : vazio('Nenhuma família passou de geração ainda. Tenha filhos e continue a história.')}
       ${tente(secHistoria, '')}
       ${tente(secObras, '')}
       ${vidasDeus}
-      <button class="btn" data-ld-voltar>‹ Voltar</button>
+      <button class="ov-bt" data-ld-voltar>‹ Voltar</button>
+      </div>
     </section>`;
   }
   let voltaTab = null;
@@ -596,7 +614,24 @@
     render();
   }
   const temLendas = () => !!(lista(S && S.cemiterio).length || (S && S.lendas && (Object.keys(S.lendas.recordes || {}).length || lista(S.lendas.vidasS).length)));
-  const botaoLendas = (cls = '') => (temLendas() ? `<button class="btn ld-abrir ${cls}" data-ld-abrir>🏛️ Mural de Lendas</button>` : '');
+  const botaoLendas = (cls = '') => {
+    if (!temLendas()) return '';
+    if (/ld-link/.test(cls)) return `<button class="ov-card ovl2-link ld-abrir ${cls}" data-ld-abrir><span aria-hidden="true">🏛️</span><b>Mural de Lendas</b><span class="chev" aria-hidden="true">›</span></button>`;
+    return `<button class="${/ov-bt/.test(cls) ? '' : 'btn '}ld-abrir ${cls}" data-ld-abrir>🏛️ ${/ov-bt/.test(cls) ? 'Lendas' : 'Mural de Lendas'}</button>`;
+  };
+  // 🏰 cartão compacto para a grade da Família (L1): toque abre a folha da dinastia
+  function cartaoDinastia() {
+    const i = dinastia();
+    if (!i || !globalThis.OVUI) return '';
+    const rep = pct(i.reputacao), ger = Math.max(1, Math.round(num(i.geracoes, 1)));
+    return OVUI.cartao({ ic: '🏰', tit: 'Dinastia', sub: `Família ${esc(txt(i.sobrenome))} · ${ger}ª geração`, selo: `${rep}`, seloRot: `Reputação ${rep} de 100`, sec: 'familia', attrs: 'data-ld-dinastia' });
+  }
+  function abrirDinastia() {
+    if (modalAberto) return;
+    const h = cardDinastia();
+    if (h) modal({ titulo: '🏰 Dinastia', html: h, opcoes: [{ t: 'Fechar', f: () => '' }], classe: 'ovl2-folha fam' });
+  }
+
 
   // =====================================================================
   //  registro
@@ -609,6 +644,7 @@
     if ((b = t.closest('[data-ct]'))) return escolherCarta(b.dataset.ct, b);
     if (t.closest('[data-mu]')) return abrirMundo();
     if (t.closest('[data-ld-abrir]')) return abrirLendas();
+    if (t.closest('[data-ld-dinastia]')) return abrirDinastia();
     if (t.closest('[data-ld-voltar]')) return voltarLendas();
   }
   function aoMudarView() {
@@ -626,8 +662,9 @@
     id: 'lendas-ui',
     telas: { lendas: telaLendas },
     secao(aba) {
+      // LENDAS_UI.cartaoDinastia() é a versão compacta para a grade da Família
       if (aba === 'pessoas' && V) return cardDinastia();
-      if (aba === 'ajustes') return temLendas() ? `<section class="ld-ajustes"><h3>🏛️ Lendas</h3>${botaoLendas()}</section>` : '';
+      if (aba === 'ajustes') return temLendas() ? `<section class="ld-ajustes ovl2-anexo">${botaoLendas('ld-link')}</section>` : '';
       return '';
     },
     ligar() {
@@ -645,9 +682,11 @@
     },
   });
 
+  globalThis.LENDAS_UI = { cartaoDinastia: () => tente(cartaoDinastia, ''), cardDinastia: () => tente(cardDinastia, ''), abrirDinastia, abrirLendas, botaoLendas };
+
   // usado por destino-ui.js (composição das telas) e pelos testes
   globalThis.__lendasUI = {
-    blocoOrigens, blocoMorte, blocoCarta, blocoVida, itensAgora, blocoPromessas, blocoRedencao, faixaEra, cardDinastia,
+    blocoEra, cartaoDinastia, blocoOrigens, blocoMorte, blocoCarta, blocoVida, itensAgora, blocoPromessas, blocoRedencao, faixaEra, cardDinastia,
     botaoLendas, telaLendas, abrirLendas, voltarLendas, abrirMundo, decorar, recordes, vidasS, dinastias, marcarManchetes,
   };
 })();

@@ -1,6 +1,6 @@
 // Service worker: deixa o jogo funcionando offline.
 // Ao mudar arquivos do app, aumente a VERSION para forçar atualização.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const CACHE = `outra-vida-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'styles.css', 'data.js', 'app.js', 'manifest.webmanifest',
@@ -9,8 +9,8 @@ const SHELL = [
   'modulos/destino.js', 'modulos/arcos.js', 'modulos/encruzilhadas.js', 'modulos/palco.js', 'modulos/vidadodia.js',
   'modulos/dinastia.js', 'modulos/origens.js', 'modulos/promessas.js', 'modulos/redencao.js', 'modulos/mundo.js', 'modulos/cenas.js',
   'modulos/deus.js', 'modulos/deus-ui.js',
-  'modulos/palco-ui.js', 'modulos/lendas-ui.js', 'modulos/destino-ui.js', 'modulos/tempo.js', 'investir.css',
-  'modulos/balanco.js', 'modulos/previdencia.js', 'modulos/testamento.js', 'modulos/crises.js', 'modulos/leao.js', 'modulos/oportunidade.js', 'modulos/golpes.js', 'modulos/historia.js', 'modulos/obra.js', 'modulos/ranking.js', 'modulos/casal.js', 'modulos/presente.js', 'modulos/liga.js', 'modulos/amigos.js', 'modulos/temporeal.js', 'modulos/backup.js', 'modulos/luxo.js', 'modulos/leiloes.js', 'modulos/epocas.js', 'modulos/album.js', 'modulos/seguros.js', 'modulos/balanco-ui.js', 'modulos/investir.js', 'modulos/investir-ui.js', 'modulos/fase4-ui.js',
+  'modulos/palco-ui.js', 'modulos/lendas-ui.js', 'modulos/destino-ui.js', 'modulos/tempo.js', 'investir.css', 'tokens.css', 'ui-modulos.css',
+  'modulos/balanco.js', 'modulos/previdencia.js', 'modulos/testamento.js', 'modulos/crises.js', 'modulos/leao.js', 'modulos/oportunidade.js', 'modulos/golpes.js', 'modulos/historia.js', 'modulos/obra.js', 'modulos/ranking.js', 'modulos/casal.js', 'modulos/presente.js', 'modulos/liga.js', 'modulos/amigos.js', 'modulos/temporeal.js', 'modulos/backup.js', 'modulos/luxo.js', 'modulos/leiloes.js', 'modulos/epocas.js', 'modulos/album.js', 'modulos/seguros.js', 'modulos/avatar.js', 'modulos/carreira2.js', 'modulos/familia2.js', 'modulos/empresa2.js', 'modulos/balanco-ui.js', 'modulos/investir.js', 'modulos/investir-ui.js', 'modulos/fase4-ui.js',
 ];
 
 self.addEventListener('install', (e) => {

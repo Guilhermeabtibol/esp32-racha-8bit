@@ -116,8 +116,13 @@
       ${temPct ? `<span class="ag-mb" aria-hidden="true"><i style="width:${x.pct}%"></i></span><b class="ag-p">${x.pct}%</b>` : ''}
       ${x.det ? `<em class="ag-d">${esc(x.det)}</em>` : ''}</span>`;
   }
+  // o painel "Agora": no Início novo (L1) o topoVida fica abaixo da grade (#agoraBox) e o cartão
+  // "Meu sonho" abre o painel e rola até ele. DESTINO_UI.abrirAgora() é a versão em folha.
   function topoVida() {
     if (!V) return '';
+    return painelAgora();
+  }
+  function painelAgora() {
     const s = sonhoNormal();
     const meta = chama(D, 'metaDecada', null);
     const lib = liberdade();
@@ -136,6 +141,57 @@
       <span class="ag-linhas">${vis.map(linhaAgora).join('')}</span>
       <span class="ag-lado" aria-hidden="true">${V.diaria ? '<span class="ag-vd" title="Vida do Dia">🌅</span>' : ''}${resto > 0 ? `<span class="ag-mais">+${resto}</span>` : ''}<span class="ag-chev">⌄</span></span>
     </button>`;
+  }
+
+  // ---------- cartão "🚀 Meu sonho" da grade do Início (L1 chama DESTINO_UI.cartaoSonho())
+  function cartaoSonho() {
+    if (!V || V.morto || !globalThis.OVUI) return '';
+    const s = sonhoNormal();
+    const n = itensAgora(s, chama(D, 'metaDecada', null), liberdade()).length;
+    let sub, selo = '', seloCls = '', seloRot = '';
+    if (!s) sub = V.idade < 12 ? 'Cedo para sonhar' : 'Ainda sem um sonho';
+    else {
+      const feitos = s.marcos.filter((m) => m.feito).length, tot = s.marcos.length;
+      const cumprido = tot && feitos >= tot;
+      sub = cumprido ? `${esc(s.nome)} · ✓ Realizado` : `${esc(s.nome)}${tot ? ` · etapa ${Math.min(tot, feitos + 1)} de ${tot}` : ''}`;
+      selo = cumprido ? '✓' : `${s.pct}%`; seloCls = cumprido ? 'ok' : ''; seloRot = cumprido ? 'Sonho realizado' : `${s.pct}% do sonho`;
+    }
+    return OVUI.cartao({ ic: s ? esc(s.icone) : '🚀', tit: 'Meu sonho', sub, selo, seloCls, seloRot, sec: 'inicio', attrs: 'data-dv-agora',
+      acao: n > 1 ? `Agora: ${n} coisas ›` : 'Ver ›', rot: `Meu sonho: ${s ? `${s.nome}, ${s.pct}%` : 'ainda sem um sonho'}. Abrir o painel Agora` });
+  }
+  // folha "Agora": sonho com os marcos, meta da década, Liberdade, promessas, volta por cima e a era
+  function abrirAgora() {
+    if (!V || V.morto || modalAberto) return;
+    const s = sonhoNormal(), meta = chama(D, 'metaDecada', null), lib = liberdade();
+    let sonho;
+    if (!s) sonho = cardSonho(null);
+    else {
+      const prox = s.marcos.find((m) => !m.feito);
+      sonho = `<section class="ov-card ovl2-card ag-sonho" aria-label="Seu sonho: ${esc(s.nome)}, ${s.pct}%">
+        <div class="ag-s-topo"><span class="c-ic" aria-hidden="true">${esc(s.icone)}</span><span class="grow"><span class="mini">🚀 Meu sonho</span><b>${esc(s.nome)}</b></span><b class="ag-s-pct">${s.pct}%</b></div>
+        ${s.frase ? `<p class="dv-frase">${esc(s.frase)}</p>` : ''}
+        <span class="dv-barra" aria-hidden="true"><i style="width:${s.pct}%"></i></span>
+        ${s.marcos.length ? `<ol class="dv-marcos">${s.marcos.map((m, i) => {
+          const estado = m.feito ? 'feito' : m === prox ? 'agora' : 'falta';
+          const sub = m.feito ? (typeof m.idade === 'number' ? `✓ Feito aos ${anosTxt(m.idade)}` : '✓ Feito')
+            : m === prox ? `➜ ${m.acao || m.dica || 'É o próximo passo'}${m.onde ? ` — ${m.onde}` : ''}` : 'Ainda não';
+          return `<li class="dv-marco ${estado}"><span class="dv-bola" aria-hidden="true">${m.feito ? '✓' : i + 1}</span><div><b>${esc(m.nome || `Marco ${i + 1}`)}</b><span class="mini">${esc(sub)}</span></div></li>`;
+        }).join('')}</ol>` : ''}</section>`;
+    }
+    const resto = [metaHtml(meta), linhaLiberdade(lib)].filter(Boolean).join('');
+    const html = `<div class="ag-folha" data-sec="inicio">${seloDiaria()}${sonho}
+      ${resto ? `<section class="ov-card ovl2-card ag-metas">${resto}</section>` : ''}
+      ${LU('blocoPromessas')}${LU('blocoRedencao')}${LU('blocoEra')}</div>`;
+    modal({ titulo: '🧭 Agora', html, opcoes: [{ t: 'Fechar', f: () => '' }], classe: 'ovl2-folha ini ag-sheet' });
+  }
+  // destaque do sonho para o Início (telas.md §2.3 · item 6): { eti, tit, pct, onde, acao } ou null
+  function destaqueSonho() {
+    const s = sonhoNormal();
+    if (!s) return null;
+    const i = s.marcos.findIndex((m) => !m.feito);
+    if (i < 0) return null;
+    const m = s.marcos[i];
+    return { eti: `🚀 Meu sonho · etapa ${i + 1} de ${s.marcos.length}`, tit: m.acao || m.nome || s.nome, pct: s.pct, onde: m.onde || '', sonho: s.nome, icone: s.icone };
   }
   function alternarAgora() {
     if (!S.settings) S.settings = {};
@@ -199,6 +255,7 @@
     const d = dataDiaria();
     return `<div class="vd-selo" role="note">🌅 Vida do Dia${d ? ` · ${esc(d)}` : ''}</div>`;
   }
+  // 🌅 Vida do Dia como cartão de destaque (o único da tela Nova vida)
   function cartaoDiaria() {
     const i = vdInfo();
     if (!i) return '';
@@ -207,16 +264,15 @@
     const seq = Math.max(0, Math.round(num(i.sequencia)));
     const mh = i.melhorHoje && typeof i.melhorHoje === 'object' ? i.melhorHoje : null;
     const l = mh ? (mh.letra || (typeof mh.nota === 'number' ? letraDe(mh.nota) : '')) : '';
-    const av = typeof avatar === 'function' ? avatar(i.sexo === 'F' ? 'F' : 'M', 30) : i.sexo === 'F' ? '👩' : '👨';
-    return `<div class="card vd-card">
-      <div class="vd-faixa"><span class="vd-tit">🌅 Vida do Dia${d ? ` · ${esc(d)}` : ''}</span>${seq ? `<span class="vd-seq" aria-label="Sequência de ${seq} ${seq === 1 ? 'dia' : 'dias'}">🔥 ${seq} ${seq === 1 ? 'dia' : 'dias'}</span>` : ''}</div>
+    const av = typeof rosto === 'function' ? rosto({ nome: i.nome, sobrenome: i.sobrenome, sexo: i.sexo === 'F' ? 'F' : 'M', idade: 30 }, 40) : typeof avatar === 'function' ? avatar(i.sexo === 'F' ? 'F' : 'M', 30) : i.sexo === 'F' ? '👩' : '👨';
+    return `<section class="ov-destaque vd-card ovl2-vd" aria-labelledby="vdTit">
+      <div class="d-eti">🌅 Vida do Dia${d ? ` · ${esc(d)}` : ''}${seq ? ` · <span aria-label="Sequência de ${seq} ${seq === 1 ? 'dia' : 'dias'}">🔥 ${seq} ${seq === 1 ? 'dia' : 'dias'}</span>` : ''}</div>
       <div class="vd-quem"><span class="vd-av" aria-hidden="true">${av}</span>
-        <div class="grow"><span class="mini">Hoje, todo mundo nasce como</span><b>${esc(nome || 'Alguém')}</b>${i.cidade ? `<span class="mini">📍 ${esc(i.cidade)}</span>` : ''}</div></div>
-      ${mh ? `<div class="vd-melhor"><span class="dv-letra micro ${l ? classeLetra(l) : 'l-sem'}"><span>${esc(l && l.length <= 2 ? l : '·')}</span></span>
-          <span class="grow"><span class="mini">Seu melhor hoje${typeof mh.nota === 'number' ? ` · ${Math.round(mh.nota)}/100` : ''}</span>${mh.titulo ? `<i>${esc(mh.titulo)}</i>` : ''}</span></div>`
-        : '<p class="mini vd-expl">A mesma vida, com a mesma sorte, para todo mundo que jogar hoje. Compare com os amigos.</p>'}
-      <button class="btn primary big vd-jogar" data-vd="jogar">${i.jogadaHoje ? '🔁 Viver de novo' : '🌅 Viver a Vida do Dia'}</button>
-    </div>`;
+        <div class="grow"><span class="vd-hoje">Hoje, todo mundo nasce como</span><h2 id="vdTit">${esc(nome || 'Alguém')}</h2>${i.cidade ? `<span class="vd-hoje">📍 ${esc(i.cidade)}</span>` : ''}</div></div>
+      ${mh ? `<p class="vd-melhor">🏅 Seu melhor hoje: <b>${esc(l && l.length <= 2 ? l : '·')}</b>${typeof mh.nota === 'number' ? ` · ${Math.round(mh.nota)}/100` : ''}${mh.titulo ? ` · <i>${esc(mh.titulo)}</i>` : ''}</p>`
+        : '<p>A mesma vida, com a mesma sorte, para todo mundo que jogar hoje. Compare com os amigos.</p>'}
+      <div class="d-bts um"><button class="d-sim vd-jogar" data-vd="jogar">${i.jogadaHoje ? '🔁 Jogar de novo' : '🌅 Viver a Vida do Dia'}</button></div>
+    </section>`;
   }
   function comecarDiaria() {
     if (modalAberto) return;
@@ -297,8 +353,9 @@
     return EIXOS.map((x) => ({ ...x, v: pct(val[x.id]) }));
   }
 
-  // ---------- E3 · tela de morte (substitui telaMorte de app.js)
+  // ---------- E3 · tela de morte (substitui telaMorte de app.js) · hero "memória" com lápide de CSS
   let animouMorte = '';
+  const secMorte = (tit, corpo, p, cls = '') => `<section class="ov-card ovl2-card dv-in ${cls}" ${p}><h3 class="ovl2-t">${tit}</h3>${corpo}</section>`;
   function telaMorte() {
     const r = retro();
     const filhos = V.pessoas.filter((p) => p.vivo && p.tipo === 'filho');
@@ -308,55 +365,64 @@
     animouMorte = chave;
     const temNota = typeof r.nota === 'number' || !!r.letra;
     const frase = r.epitafio || (typeof fraseKarma === 'function' ? fraseKarma(V.karma) : '');
+    const nFilhos = V.pessoas.filter((p) => p.tipo === 'filho').length;
+    const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
     const ficha = [
-      `📍 ${esc(V.cidade)}`,
-      c && c.cargo && c.cargo !== '—' ? `💼 ${esc(c.cargo)}` : '',
-      `💰 ${fmtCurto(patrimonio())}`,
-      `👶 ${V.pessoas.filter((p) => p.tipo === 'filho').length} ${V.pessoas.filter((p) => p.tipo === 'filho').length === 1 ? 'filho(a)' : 'filhos'}`,
-      `🌳 ${V.geracao || 1}ª geração`,
-      V.diaria ? `🌅 Vida do Dia${dataDiaria() ? ` ${esc(dataDiaria())}` : ''}` : '',
-      V.deus ? '✨ Modo Deus' : '',
-    ].filter(Boolean).map((x) => `<span class="chip-t">${x}</span>`).join('');
+      c && c.cargo && c.cargo !== '—' ? kv('💼 Ocupação', esc(c.cargo)) : '',
+      kv('💰 Patrimônio', fmtCurto(patrimonio())),
+      kv('👶 Filhos', String(nFilhos)),
+      kv('🌳 Geração', `${V.geracao || 1}ª`),
+      kv('📍 Cidade', esc(V.cidade)),
+      r.sonho && r.sonho.nome ? kv(`${r.sonho.cumprido ? '🏆' : '✨'} Sonho`, `${esc(r.sonho.nome)} · ${r.sonho.cumprido ? '✓ realizado' : `✗ ${pct(r.sonho.pct)}%`}`) : '',
+      V.diaria ? kv('🌅 Vida do Dia', esc(dataDiaria() || 'sim')) : '',
+      V.deus ? kv('✨ Modo Deus', 'fora dos recordes') : '',
+    ].join('');
     const top = r.top.slice(0, 5).slice().sort((a, b) => num(a.idade) - num(b.idade));
     const letra = r.letra || '';
     let d = 0; const prox = (passo = 0.25) => `style="--d:${(d += passo).toFixed(2)}s"`;
+    const cv = tente(curvaHtml, '');
+    const he = tente(() => leituraHtml(prox), '');
 
-    return `<section class="morte dv-morte${anima ? ' anima' : ''}${V.deus ? ' dz-morte' : ''}">
-      ${V.deus ? '<div class="dz-faixa-morte" role="note">✨ Vida no Modo Deus — não entra nos recordes</div>' : ''}
-      <div class="lapide dv-in" style="--d:0s"><div class="cruz">🕊️</div><div class="rip">Aqui descansa</div><h2>${esc(nomeCompleto(V))}</h2>
-        <p class="datas">${V.anoNasc} – ${anoAtual()}</p><p class="muted">Viveu ${anosTxt(V.idade)} · ${esc(V.causa)}</p>
-        ${frase ? `<p class="frase">“${esc(frase)}”</p>` : ''}
-        <div class="dv-ficha">${ficha}</div></div>
-
-      ${temNota ? `<div class="dv-veredito">
-        <div class="dv-letra ${classeLetra(letra)}${letra.length > 2 ? ' longa' : ''}" ${prox(0.35)} aria-label="Nota da vida: ${esc(letra)}${typeof r.nota === 'number' ? `, ${Math.round(r.nota)} de 100` : ''}">
-          <span>${esc(letra)}</span>${typeof r.nota === 'number' ? `<small>${Math.round(r.nota)}/100</small>` : ''}</div>
+    return `<section class="morte dv-morte ovl2-tela ovl2-morte${anima ? ' anima' : ''}${V.deus ? ' dz-morte' : ''}" data-sec="memoria">
+      <header class="ov-hero ovl2-hero ovl2-lapide" data-sec="memoria">
+        ${V.deus ? '<p class="dz-faixa-morte" role="note">✨ Vida no Modo Deus · não entra nos recordes</p>' : ''}
+        <div class="l-pedra dv-in" style="--d:0s" aria-hidden="true"><span>🕊️</span></div>
+        <span class="h-rot">Aqui descansa</span>
+        <h1>${esc(nomeCompleto(V))}</h1>
+        <p class="h-sub">${V.anoNasc} – ${anoAtual()} · viveu ${anosTxt(V.idade)} · ${esc(V.causa)}</p>
+        ${temNota ? `<div class="dv-letra ovl2-letra ${classeLetra(letra)}${letra.length > 2 ? ' longa' : ''}" ${prox(0.35)} role="img" aria-label="Nota da vida: ${esc(letra)}${typeof r.nota === 'number' ? `, ${Math.round(r.nota)} de 100` : ''}">
+          <span>${esc(letra)}</span>${typeof r.nota === 'number' ? `<small>${Math.round(r.nota)}/100</small>` : ''}</div>` : ''}
         ${r.titulo ? `<p class="dv-titulo dv-in" ${prox(0.45)}>${esc(r.titulo)}</p>` : ''}
-        ${r.sonho && r.sonho.nome ? `<p class="dv-sonho-fim dv-in" ${prox()}>${r.sonho.cumprido ? '🏆 Realizou o sonho' : '✨ Sonho'}: <b>${esc(r.sonho.nome)}</b>${r.sonho.cumprido ? '' : ` · ${pct(r.sonho.pct)}%`}</p>` : ''}
-      </div>` : ''}
+        ${frase ? `<p class="l-frase">“${esc(frase)}”</p>` : ''}
+      </header>
+      <div class="ov-corpo ovl2-corpo">
+        <section class="ov-card ovl2-ficha dv-in" ${prox(0.2)} aria-label="Ficha da vida">${ficha}</section>
 
-      ${r.eixos ? `<h3 class="dv-in" ${prox()}>⚖️ O que pesou</h3><div class="card dv-eixos dv-in" style="--d:${d.toFixed(2)}s">${r.eixos.map((x, i) => `<div class="dv-eixo">
-          <span>${x.icone} ${x.nome}<em>${x.peso}</em></span><span class="dv-barra"><i style="width:${x.v}%;--d:${(d + 0.15 * (i + 1)).toFixed(2)}s"></i></span><b>${x.v}</b></div>`).join('')}</div>` : ''}
+        ${r.eixos ? secMorte('⚖️ O que pesou', `<div class="dv-eixos">${r.eixos.map((x, i) => `<div class="dv-eixo">
+            <span>${x.icone} ${x.nome}<em>${x.peso}</em></span><span class="dv-barra"><i style="width:${x.v}%;--d:${(d + 0.15 * (i + 1)).toFixed(2)}s"></i></span><b>${x.v}</b></div>`).join('')}</div>`, prox()) : ''}
 
-      ${(() => { const cv = tente(curvaHtml, ''); return cv ? `<h3 class="dv-in" ${prox(0.4)}>📈 A curva da vida</h3><div class="dv-in" ${prox(0.1)}>${cv}</div>` : ''; })()}
+        ${cv ? secMorte('📈 A curva da vida', cv, prox(0.4), 'ovl2-curva') : ''}
 
-      ${top.length ? `<h3 class="dv-in" ${prox(0.5)}>🌟 Os maiores momentos</h3><ol class="dv-momentos">${top.map((m) => `<li class="dv-in" ${prox(0.15)}>
-          <span class="dv-m-ic" aria-hidden="true">${esc(m.icone || '⭐')}</span>
-          <div><span class="mini">${typeof m.idade === 'number' ? `Aos ${anosTxt(m.idade)}` : ''}${m.ano ? ` · ${m.ano}` : ''}</span><p>${esc(m.texto || '')}</p></div>
-          ${num(m.peso) >= 4 ? '<span class="dv-peso" aria-label="momento enorme">★</span>' : ''}</li>`).join('')}</ol>` : ''}
+        ${top.length ? secMorte('🌟 Os maiores momentos', `<ol class="dv-momentos">${top.map((m) => `<li>
+            <span class="dv-m-ic" aria-hidden="true">${esc(m.icone || '⭐')}</span>
+            <div><span class="mini">${typeof m.idade === 'number' ? `Aos ${anosTxt(m.idade)}` : ''}${m.ano ? ` · ${m.ano}` : ''}</span><p>${esc(m.texto || '')}</p></div>
+            ${num(m.peso) >= 4 ? '<span class="dv-peso" role="img" aria-label="momento enorme">★</span>' : ''}</li>`).join('')}</ol>`, prox(0.5)) : ''}
 
-      ${tente(() => leituraHtml(prox), '')}
+        ${he}
 
-      ${r.caminhos.length ? `<h3 class="dv-in" ${prox(0.3)}>🛤️ Caminhos não trilhados</h3><div class="card dv-caminhos dv-in" style="--d:${d.toFixed(2)}s">${r.caminhos.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
+        ${r.caminhos.length ? secMorte('🛤️ Caminhos não trilhados', `<div class="dv-caminhos">${r.caminhos.map((t) => `<p>${esc(t)}</p>`).join('')}</div>`, prox(0.3)) : ''}
 
-      <div class="dv-fim dv-in" ${prox(0.3)}>
-        ${temNota ? '<button class="btn dv-share" data-dv="compartilhar">📤 Compartilhar esta vida</button>' : ''}
-        ${LU('blocoMorte')}
-        ${filhos.length ? `<h3>Continuar a família</h3><div class="list">${filhos.map((f) => `<button class="item pessoa" data-herdeiro="${f.id}">
-          <div class="av">${avatarPessoa(f)}</div><div class="grow"><b>${esc(f.nome)}</b><div class="mini">${rotulo(f)} · ${anosTxt(f.idade)}</div></div><span>›</span></button>`).join('')}</div>` : ''}
-        <button class="btn primary big" data-a="novaVida">🌱 Começar uma nova vida</button>
-        <button class="btn" data-a="verDiario">📖 Ver o diário desta vida</button>
-        ${LU('botaoLendas')}
+        <div class="dv-fim dv-in" ${prox(0.3)}>
+          ${LU('blocoMorte')}
+          ${filhos.length ? `<h3 class="ov-h">👪 Continuar a família</h3><div class="ov-lista">${filhos.map((f) => `<button class="ov-item ovl2-linha-bt" data-herdeiro="${f.id}">
+            <span class="i-av" aria-hidden="true">${avatarPessoa(f)}</span><span class="i-c"><b>${esc(f.nome)}</b><span>${rotulo(f)} · ${anosTxt(f.idade)}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>` : ''}
+          <button class="ov-bt pri ovl2-grande" data-a="novaVida">🌱 Começar uma nova vida</button>
+          <div class="ov-bts ovl2-bts">
+            <button class="ov-bt" data-a="verDiario">📖 Diário</button>
+            ${temNota ? '<button class="ov-bt dv-share" data-dv="compartilhar">📤 Compartilhar</button>' : ''}
+            ${LU('botaoLendas', 'ov-bt')}
+          </div>
+        </div>
       </div>
     </section>`;
   }
@@ -429,7 +495,7 @@
     const meio = Math.round((i0 + i1) / 2);
     gf += [i0, meio, i1].map((i) => `<text class="bl-ax" x="${x(i).toFixed(1)}" y="${Hf - 6}" text-anchor="middle">${i}${i === i1 ? ' anos' : ''}</text>`).join('');
     const fs = c.map((p) => num(p.f)), fMed = Math.round(fs.reduce((a, b) => a + b, 0) / fs.length);
-    return `<div class="card cv-card">
+    return `<div class="cv-card">
       <figure class="cv-graf"><figcaption><b>💰 Patrimônio</b><span class="mini">pico ${esc(fcB(ps[maxI]))} aos ${c[maxI].i}</span></figcaption>
         <svg viewBox="0 0 ${W} ${Hp}" role="img" aria-label="Patrimônio ao longo da vida: de ${esc(fcB(ps[0]))} a ${esc(fcB(ps[ps.length - 1]))}, pico de ${esc(fcB(ps[maxI]))} aos ${c[maxI].i} anos">${gp}</svg></figure>
       <figure class="cv-graf"><figcaption><b>😊 Felicidade</b><span class="mini">média ${fMed} de 100</span></figcaption>
@@ -443,11 +509,11 @@
     if (!globalThis.TESTAMENTO || typeof TESTAMENTO.leitura !== 'function') return '';
     const ls = lista(tente(() => TESTAMENTO.leitura(), null)).filter((l) => l && l.nome);
     if (!ls.length) return '';
-    return `<h3 class="dv-in" ${prox(0.4)}>📜 A leitura do testamento</h3>
-      <div class="tm-leitura dv-in" ${prox(0.1)}><p class="tm-l-intro">O tabelião abre o envelope lacrado e lê em voz alta.</p>
+    return `<section class="ov-card ovl2-card dv-in" ${prox(0.4)}><h3 class="ovl2-t">📜 A leitura do testamento</h3>
+      <div class="tm-leitura"><p class="tm-l-intro">O tabelião abre o envelope lacrado e lê em voz alta.</p>
       ${ls.map((l) => `<div class="tm-l dv-in" ${prox(0.35)}><span class="tm-l-re" aria-hidden="true">${esc(l.reacao || '🙂')}</span>
         <b>${esc(l.nome)}</b><span class="tm-l-v">${typeof l.valor === 'number' ? (l.valor > 0 ? esc(fcB(l.valor)) : 'nada') : ''}</span>
-        ${l.texto ? `<p>“${esc(l.texto)}”</p>` : ''}</div>`).join('')}</div>`;
+        ${l.texto ? `<p>“${esc(l.texto)}”</p>` : ''}</div>`).join('')}</div></section>`;
   }
 
   // ---------- E3 · cartão para compartilhar (canvas, tudo no aparelho)
@@ -576,32 +642,36 @@
     toast('🖼️ Cartão salvo como imagem.');
   }
 
-  // ---------- E3 · topo da tela "Nova vida": melhor nota e últimas vidas
-  function topoNova() {
+  // ---------- E3 · tela "Nova vida": Vida do Dia, melhor vida, origens (topo) e últimas vidas (rodapé)
+  function novaPartes() {
     const cem = lista(S && S.cemiterio).filter((c) => c && typeof c === 'object');
     const dia = cartaoDiaria();
     const og = LU('blocoOrigens');   // cartas de origem logo acima do formulário de nascer
-    if (!cem.length) return dia || og ? `<div class="dv-nova">${dia}${og}</div>` : '';
+    if (!cem.length) return { topo: dia + og, rodape: '' };
     // vidas no Modo Deus (✨) aparecem na lista, mas não disputam a melhor vida
     const comNota = cem.filter((c) => typeof c.nota === 'number' && !c.deus);
     const melhor = comNota.reduce((m, c) => (!m || c.nota > m.nota ? c : m), null);
     const ult = cem.slice(0, 5);
     const letraDeC = (c) => c.letra || (typeof c.nota === 'number' ? letraDe(c.nota) : '');
-    return `<div class="dv-nova">${dia}
-      ${melhor ? `<div class="card dv-recorde"><div class="dv-letra mini-l ${classeLetra(letraDeC(melhor))}${letraDeC(melhor).length > 2 ? ' longa' : ''}"><span>${esc(letraDeC(melhor))}</span></div>
-        <div class="grow"><span class="mini">🏆 Sua melhor vida · ${Math.round(melhor.nota)}/100</span><b>${esc(melhor.nome || '')}</b>${melhor.titulo ? `<span class="dv-t">${esc(melhor.titulo)}</span>` : ''}</div></div>` : ''}
-      <details class="secao dv-ultimas"><summary><h3>🪦 Últimas vidas</h3><span class="dv-letrinhas" aria-hidden="true">${ult.map((c) => {
+    const recorde = melhor ? `<section class="ov-card dv-recorde" aria-label="Sua melhor vida"><div class="dv-letra mini-l ${classeLetra(letraDeC(melhor))}${letraDeC(melhor).length > 2 ? ' longa' : ''}"><span>${esc(letraDeC(melhor))}</span></div>
+        <div class="grow"><span class="mini">🏆 Sua melhor vida · ${Math.round(melhor.nota)}/100</span><b>${esc(melhor.nome || '')}</b>${melhor.titulo ? `<span class="dv-t">${esc(melhor.titulo)}</span>` : ''}</div></section>` : '';
+    const ultimas = `<details class="secao ov-card ovl2-det dv-ultimas"><summary><h3>🪦 Últimas vidas</h3><span class="dv-letrinhas" aria-hidden="true">${ult.map((c) => {
         const l = letraDeC(c);
         return `<span class="dv-letra micro ${l ? classeLetra(l) : 'l-sem'}${c.deus ? ' dz-l' : ''}"><span>${esc(l && l.length <= 2 ? l : l ? '·' : '–')}</span></span>`;
       }).join('')}</span></summary>
-      <div class="list dv-vidas">${ult.map((c) => {
+      <div class="ov-lista dv-vidas">${ult.map((c) => {
         const l = letraDeC(c);
-        return `<div class="item dv-vida${c.deus ? ' dz-vida' : ''}"><span class="dv-letra mini-l ${l ? classeLetra(l) : 'l-sem'}${l.length > 2 ? ' longa' : ''}${c.deus ? ' dz-l' : ''}"><span>${esc(l || '–')}</span></span>
-          <div class="grow"><b>${esc(c.nome || '')}${c.deus ? ' <span class="dz-marca" title="Vida no Modo Deus">✨</span>' : ''}</b><span class="mini">${c.deus ? '✨ Modo Deus · ' : ''}${esc(c.titulo || c.cargo || '—')}</span></div>
-          <span class="mini dv-anos">${c.nasc || ''}–${c.morte || ''}<br>${typeof c.idade === 'number' ? anosTxt(c.idade) : ''}</span></div>`;
-      }).join('')}</div></details>
-      ${LU('botaoLendas', 'ld-nova')}${og}
-    </div>`;
+        return `<div class="ov-item dv-vida${c.deus ? ' dz-vida' : ''}"><span class="dv-letra mini-l ${l ? classeLetra(l) : 'l-sem'}${l.length > 2 ? ' longa' : ''}${c.deus ? ' dz-l' : ''}"><span>${esc(l || '–')}</span></span>
+          <div class="i-c"><b>${esc(c.nome || '')}${c.deus ? ' <span class="dz-marca" title="Vida no Modo Deus">✨</span>' : ''}</b><span>${c.deus ? '✨ Modo Deus · ' : ''}${esc(c.titulo || c.cargo || '—')}</span></div>
+          <span class="i-fim dv-anos">${c.nasc || ''}–${c.morte || ''}<br>${typeof c.idade === 'number' ? anosTxt(c.idade) : ''}</span></div>`;
+      }).join('')}</div></details>`;
+    return { topo: dia + recorde + og, rodape: ultimas + LU('botaoLendas', 'ld-nova ld-link') };
+  }
+  function topoNova() {
+    const p = novaPartes();
+    // DESTINO_UI.novaTopo()/novaRodape() separam as partes, se o Nova vida quiser o rodapé depois do formulário
+    const h = p.topo + p.rodape;
+    return h ? `<div class="dv-nova ovl2-nova">${h}</div>` : '';
   }
 
   // ---------- E4 · histórias em andamento (aba Pessoas)
@@ -611,27 +681,27 @@
   function secaoPessoas() {
     const arcos = arcosAtivos();
     if (!arcos.length) return '';
-    return `<section class="dv-arcos"><h3>📖 Histórias em andamento</h3><div class="list">${arcos.map((a) => {
+    return `<section class="dv-arcos ovl2-anexo"><h3 class="ov-h">📖 Histórias em andamento</h3><div class="ov-lista">${arcos.map((a) => {
       const p = V.pessoas.find((x) => x.id === a.pessoaId);
       const total = Math.max(1, num(a.total, 1)), cap = Math.max(0, Math.min(total, num(a.cap, 0)));
       const pontos = Array.from({ length: total }, (_, i) => `<i class="${i < cap ? 'ok' : ''}"></i>`).join('');
       const pode = p && p.vivo;
-      return `<${pode ? 'button' : 'div'} class="item dv-arco" ${pode ? `data-dv-p="${p.id}"` : ''}>
-        <span class="dv-a-ic" aria-hidden="true">${esc(a.icone || '📖')}</span>
-        <div class="grow"><b>${esc(a.nome || 'Uma história')}</b>
-          <span class="mini">${p ? `${esc(nomeCompleto(p))} · ` : ''}Capítulo ${cap} de ${total}</span>
+      return `<${pode ? 'button' : 'div'} class="ov-item dv-arco${pode ? ' ovl2-linha-bt' : ''}" ${pode ? `data-dv-p="${p.id}"` : ''}>
+        <span class="i-av" aria-hidden="true">${esc(a.icone || '📖')}</span>
+        <span class="i-c"><b>${esc(a.nome || 'Uma história')}</b>
+          <span>${p ? `${esc(nomeCompleto(p))} · ` : ''}Capítulo ${cap} de ${total}</span>
           ${a.resumo ? `<span class="dv-a-res">${esc(a.resumo)}</span>` : ''}
-          <span class="dv-cap" aria-hidden="true">${pontos}</span></div>
+          <span class="dv-cap" aria-hidden="true">${pontos}</span></span>
         ${pode ? '<span class="chev" aria-hidden="true">›</span>' : ''}</${pode ? 'button' : 'div'}>`;
     }).join('')}</div></section>`;
   }
   // selo "📖 história" nas pessoas da lista (sem mexer em telaPessoas)
   function seloArcos() {
     const ids = new Set(arcosAtivos().map((a) => a.pessoaId));
-    $$('.pessoas [data-p]').forEach((b) => {
+    $$('#view [data-p]').forEach((b) => {
       const p = V.pessoas.find((x) => x.id === +b.dataset.p);
       if (!p || !(p.arco || ids.has(p.id)) || b.querySelector('.dv-selo')) return;
-      const nome = b.querySelector('.grow b');
+      const nome = b.querySelector('.grow b, .i-c b, b');
       if (nome) nome.insertAdjacentHTML('afterend', '<span class="dv-selo">📖 história</span>');
     });
   }
@@ -798,6 +868,7 @@
     ligar() {
       $$('[data-dv="sonho"]').forEach((b) => (b.onclick = () => { if (!modalAberto) abrirSonho(); }));
       $$('[data-ag]').forEach((b) => (b.onclick = () => { if (!modalAberto) alternarAgora(); }));
+      $$('[data-dv-agora]').forEach((b) => (b.onclick = () => abrirAgora()));
       $$('[data-dv="compartilhar"]').forEach((b) => (b.onclick = () => compartilhar()));
       $$('[data-dv-p]').forEach((b) => (b.onclick = () => { if (!modalAberto) abrirPessoa(+b.dataset.dvP); }));
       if (V && tab === 'pessoas') seloArcos();
@@ -811,6 +882,13 @@
       if (view) view.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-vd="jogar"]')) comecarDiaria(); });
     },
   });
+
+  // API do front-L2 para o Início e a Nova vida do L1
+  globalThis.DESTINO_UI = {
+    cartaoSonho: () => tente(cartaoSonho, ''), abrirAgora, abrirSonho, destaqueSonho: () => tente(destaqueSonho, null),
+    painelAgora: () => tente(() => (V ? painelAgora() : ''), ''), cartaoDiaria: () => tente(cartaoDiaria, ''),
+    novaTopo: () => tente(() => novaPartes().topo, ''), novaRodape: () => tente(() => novaPartes().rodape, ''),
+  };
 
   // usado pelos testes automatizados
   globalThis.__destinoUI = { curvaHtml, topoVida, topoNova, telaMorte, secaoPessoas, desenharCartao, retro, abrirSonho, metaHtml, cartaoDiaria, revistaHtml, decorar, dataCurta };
