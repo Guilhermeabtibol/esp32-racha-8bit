@@ -4,6 +4,10 @@
 //  fim: [{ id, desfecho, idade, pessoaId, nome }], iniciados: [ids], ultCap }.
 //  Cada personagem é uma pessoa real de V.pessoas, marcada com p.arco e p.papel.
 //  No máximo 2 arcos ativos e 1 capítulo por ano. Expõe globalThis.ARCOS.
+//  Fase 4: arco 'consultor' (R2: consultor financeiro, às vezes golpista, com
+//  2 pistas antes do golpe) e 'magnata' (R7: rival bilionário do ranking.js).
+//  V.arcos.avisos = [{ idade, texto, momento }]: notícias atrasadas dos arcos.
+//  ARCOS.gestao() → valor sob gestão do consultor (entra no patrimônio).
 // =====================================================================
 'use strict';
 (function () {
@@ -447,7 +451,217 @@
     luto: (a, p) => `${p.nome} faleceu. No enterro, as duas famílias ficaram em lados opostos da capela, e ninguém soube o que fazer com as flores.`,
   };
 
-  const DEFS = [rival, amor, socio, segredo, rixa];
+  // =====================================================================
+  //  6 · O(A) CONSULTOR(A) FINANCEIRO(A) (fase 4 · R2)
+  //  Um NPC fixo que lê o balanço, dá uma recomendação por ano (1 linha no
+  //  diário) e cobra taxa (categoria 'consultor'). O dinheiro entregue fica
+  //  "sob gestão" (categoria 'gestao', só troca de forma; conta no patrimônio).
+  //  Com chance escondida é golpista: o extrato rende demais por uns 3 anos,
+  //  aparecem pelo menos 2 pistas (capítulos 2 e 3) e, no capítulo 4, some com
+  //  tudo. Quem demite a tempo recebe o valor inteiro de volta.
+  // =====================================================================
+  const liq = () => V.dinheiro + (typeof totalInvest === 'function' ? totalInvest() : 0);
+  const comCat = (c, fn) => (globalThis.BALANCO && BALANCO.com ? BALANCO.com(c, fn) : fn());
+  function devolverGestao(a) { const v = Math.round(a.dados.gest || 0); a.dados.gest = 0; if (v > 0) comCat('gestao', () => din(v)); return v; }
+  function avisoDepois(anos, texto, momento) {
+    const A = V.arcos;
+    if (!Array.isArray(A.avisos)) A.avisos = [];
+    A.avisos.push({ idade: V.idade + anos, texto, momento });
+  }
+  function demitir(a, p) {
+    const v = devolverGestao(a);
+    if (a.dados.golpe) avisoDepois(R(1, 3), `📰 ${p.nome} ${p.sobrenome}, ${ga(p, 'ex-consultor', 'ex-consultora')} financeir${ga(p, 'o', 'a')}, foi pres${ga(p, 'o', 'a')}: sumiu com o dinheiro de ${R(40, 300)} clientes. Você demitiu a tempo.`, `Demitiu ${p.nome} a tempo: era golpe.`);
+    encerrar(a, 'demitiu', { icone: '🧑‍💼', texto: `Demitiu ${p.nome}, ${ga(p, 'o consultor', 'a consultora')}, e levou tudo de volta.`, peso: 2 });
+    return v ? `Você demitiu ${p.nome} e resgatou ${fmt(v)}.` : `Você dispensou ${p.nome}.`;
+  }
+  // a recomendação anual, lida do balanço do ano passado
+  function recomendacao(a) {
+    const B = globalThis.BALANCO, u = B && B.ultimo ? B.ultimo() : null;
+    if (a.dados.golpe && a.dados.gest > 0 && P(0.5)) return `O fundo rendeu ${R(22, 31)}% de novo. Fundo exclusivo, não comenta com ninguém.`;
+    if (!u) return 'Guarde pelo menos seis meses de gastos antes de pensar em arriscar.';
+    const z = B.resumo(u);
+    if (z && z.maiorGasto && z.ganhos > 0) {
+      const pct = Math.round((z.maiorGasto.valor / z.ganhos) * 100);
+      const nome = (B.CATS[z.maiorGasto.cat] || { nome: z.maiorGasto.cat }).nome.toLowerCase();
+      if (pct >= 15) return `Seu gasto com ${nome} é ${pct}% da renda. Dá para cortar.`;
+    }
+    const d = B.dica ? B.dica(u) : '';
+    return d || 'Ano equilibrado. Continue investindo a sobra todo mês.';
+  }
+  function tickConsultor() {
+    const A = V.arcos;
+    // avisos atrasados (o consultor golpista preso, anos depois)
+    if (Array.isArray(A.avisos) && A.avisos.length) {
+      const ok = A.avisos.filter((x) => V.idade >= x.idade);
+      A.avisos = A.avisos.filter((x) => V.idade < x.idade);
+      ok.slice(0, 1).forEach((x) => { add(x.texto, 'good'); if (x.momento) reg({ icone: '🕵️', texto: x.momento, peso: 3, tipo: 'arco' }); });
+    }
+    const a = A.ativos.find((x) => x.id === 'consultor');
+    if (!a || !a.dados || a.dados.recusou) return;
+    const p = pessoa(a);
+    if (!p || !p.vivo) return;
+    const d = a.dados;
+    // o dinheiro sob gestão: o honesto acompanha o mercado; o golpista "rende" demais no papel
+    if (d.gest > 0) {
+      const h = V.mercado && typeof V.mercado.humor === 'number' ? V.mercado.humor : 0;
+      d.gest = Math.round(d.gest * (1 + (d.golpe ? 0.2 + Math.random() * 0.08 : Math.max(-0.25, 0.05 + h * 0.8))));
+    }
+    // a taxa (do caixa ou, se faltar, da gestão)
+    let taxa = d.taxa;
+    if (V.dinheiro >= taxa) comCat('consultor', () => din(-taxa));
+    else if (d.gest > taxa) d.gest -= taxa;
+    else taxa = 0;
+    add(`🧑‍💼 ${p.nome}${taxa ? ` (taxa de ${fmtCurto(taxa)})` : ''}: "${recomendacao(a)}"${d.gest > 0 ? ` Sob gestão: ${fmtCurto(d.gest)}.` : ''}`, 'dim');
+  }
+  const consultor = {
+    id: 'consultor', icone: '🧑‍💼', total: 4, p: 0.05,
+    nome: (p) => ga(p, 'O consultor financeiro', 'A consultora financeira'),
+    pode: () => V.idade >= 28 && V.idade <= 66 && V.dinheiro >= 60000 && liq() >= 250000,
+    iniciar(a) {
+      const p = marcar(novaPessoa('amigo', { idadeBase: V.idade + R(0, 12), rel: R(50, 65) }), 'consultor', ['Consultor financeiro', 'Consultora financeira']);
+      const x = Math.max(0, Math.round(Math.min(Math.max(0, V.dinheiro) * 0.5, 3e6) / 1000) * 1000);
+      a.pessoaId = p.id;
+      a.dados = { golpe: P(0.35), gest: 0, aporte: x, taxa: Math.max(3000, Math.round((x * 0.012) / 100) * 100) };
+      return { texto: `${p.nome} ${p.sobrenome}, ${ga(p, 'consultor', 'consultora')} com cartão dourado e sala num prédio espelhado, leu o seu balanço do ano e ofereceu: cuidar de ${fmt(x)} do seu dinheiro, com uma recomendação por ano, por ${fmt(a.dados.taxa)} de taxa anual.`,
+        opcoes: [
+          { t: `📁 Entregar ${fmtCurto(x)} para a gestão`, off: !x || V.dinheiro < x, f: () => { if (V.dinheiro < x) return 'Dinheiro insuficiente.'; comCat('gestao', () => din(-x)); a.dados.gest = x; p.rel = clamp(p.rel + 5); return `Contrato assinado com caneta de metal. ${fmt(x)} agora estão nas mãos de ${p.nome}.`; } },
+          { t: '💬 Só as recomendações (paga a taxa)', f: () => { a.dados.soDica = 1; return `${p.nome} aceitou, com um sorriso que não chegou aos olhos: "Quando quiser investir de verdade, estou aqui."`; } },
+          { t: 'Recusar', f: () => { a.dados.recusou = 1; abandonar(a, `Aos ${V.idade} você recusou ${ga(p, 'um consultor', 'uma consultora')} financeir${ga(p, 'o', 'a')}. Nunca saberá se era bom negócio.`); return 'Você agradeceu o café e guardou o cartão dourado numa gaveta.'; } },
+        ] };
+    },
+    proximo: (a) => V.idade + (a.cap === 1 ? R(1, 2) : 1),
+    caps: {
+      2(a, p) {
+        const d = a.dados;
+        if (d.golpe && d.gest > 0) {
+          return { texto: `O extrato de ${p.nome} chegou por e-mail, num PDF sem logotipo de corretora nenhuma: +${R(24, 32)}% no ano, num ano em que até a poupança sofreu. ${p.nome} agora quer mais dinheiro "antes que o fundo feche".`,
+            opcoes: [
+              { t: '🧾 Pedir o extrato oficial da corretora', f: () => { d.pistas = (d.pistas || 0) + 1; return `${p.nome} disse que o fundo é "fora do sistema tradicional, por isso rende". Mandou outro PDF, igualzinho.`; } },
+              { t: '➕ Aplicar mais', off: V.dinheiro < 20000, f: () => { const x = Math.round(Math.min(V.dinheiro * 0.3, 1e6) / 1000) * 1000; comCat('gestao', () => din(-x)); d.gest += x; return `Mais ${fmt(x)} para o fundo. ${p.nome} te mandou uma cesta de vinhos.`; } },
+              { t: '🚪 Demitir e sacar tudo', f: () => demitir(a, p) },
+            ] };
+        }
+        if (d.golpe) {
+          return { texto: `${p.nome} insiste, toda semana: "Tenho um fundo exclusivo que rende 3% ao mês, garantido. Garantido mesmo." Nenhum banco que você conhece promete isso.`,
+            opcoes: [
+              { t: '🤔 Perguntar qual é o CNPJ do fundo', f: () => { d.pistas = (d.pistas || 0) + 1; return `${p.nome} mudou de assunto e elogiou a sua camisa.`; } },
+              { t: `📁 Aplicar ${fmtCurto(Math.min(V.dinheiro * 0.3, 1e6))}`, off: V.dinheiro < 20000, f: () => { const x = Math.round(Math.min(V.dinheiro * 0.3, 1e6) / 1000) * 1000; comCat('gestao', () => din(-x)); d.gest += x; d.soDica = 0; return `Você aplicou ${fmt(x)}. ${p.nome} comemorou mais do que você.`; } },
+              { t: '🚪 Dispensar', f: () => demitir(a, p) },
+            ] };
+        }
+        return { texto: `${p.nome} chegou com gráficos coloridos: quer rebalancear a carteira${d.gest > 0 ? ' sob gestão' : ''} e sugere cortar um gasto que pesa no seu balanço.`,
+          opcoes: [
+            { t: '👍 Seguir a recomendação', f: () => { d.confia = 1; if (d.gest > 0) d.gest = Math.round(d.gest * 1.03); return 'Planilha nova, metas claras. Dá gosto ver o extrato.'; } },
+            { t: '🧾 Pedir o extrato oficial', f: () => `${p.nome} mandou na hora, com logotipo, CNPJ e tudo certinho.` },
+            { t: '🚪 Dispensar', f: () => demitir(a, p) },
+          ] };
+      },
+      3(a, p) {
+        const d = a.dados;
+        if (d.golpe) {
+          return { texto: `${p.nome} pediu que a próxima transferência vá para a conta pessoal ${ga(p, 'dele', 'dela')}, "para agilizar". Na mesma semana, o escritório do prédio espelhado fechou: mudaram para "um lugar mais discreto". E um primo seu comentou que perdeu dinheiro num fundo parecido.`,
+            opcoes: [
+              { t: '🚪 Demitir e resgatar tudo agora', f: () => demitir(a, p) },
+              { t: '🤝 Confiar: sempre pagou certinho', f: () => { d.cego = 1; return `${p.nome} te mandou um áudio de três minutos agradecendo a confiança.`; } },
+              { t: '➕ Aplicar mais, antes que feche', ruim: true, off: V.dinheiro < 20000, f: () => { const x = Math.round(Math.min(V.dinheiro * 0.3, 1e6) / 1000) * 1000; comCat('gestao', () => din(-x)); d.gest += x; return `Mais ${fmt(x)}, direto para a conta pessoal. "Agiliza", disse ${p.nome}.`; } },
+            ] };
+        }
+        return { texto: `Um concorrente tentou roubar ${p.nome} de você com uma proposta tentadora de taxa menor.`,
+          opcoes: [
+            { t: `🤝 Ficar com ${p.nome}`, f: () => { p.rel = clamp(p.rel + 8); return `${p.nome} baixou a taxa por conta própria, em agradecimento.`; } },
+            { t: '🔁 Trocar pelo concorrente', f: () => demitir(a, p) },
+          ] };
+      },
+      4(a, p) {
+        const d = a.dados;
+        if (d.golpe && d.gest > 0) {
+          const perdido = d.gest;
+          d.gest = 0;
+          return { texto: `O celular de ${p.nome} está desligado há uma semana. O "escritório discreto" é uma sala vazia com uma planta de plástico. Os ${fmt(perdido)} que apareciam no extrato nunca existiram.`, fim: true,
+            opcoes: [
+              { t: '🚓 Denunciar à polícia', f: () => { karma(2); if (P(0.35)) { const v = Math.round(perdido * 0.3); comCat('consultor', () => din(v)); encerrar(a, 'golpe', { icone: '🕳️', texto: `Caiu no golpe de ${p.nome}, ${ga(p, 'o consultor', 'a consultora')}, e recuperou só ${fmtCurto(v)}.`, peso: 4 }); return `Dois anos depois, a polícia achou uma parte. Você recuperou ${fmt(v)}.`; } encerrar(a, 'golpe', { icone: '🕳️', texto: `Perdeu ${fmtCurto(perdido)} no golpe de ${p.nome}, ${ga(p, 'o consultor', 'a consultora')} de confiança.`, peso: 4 }); mod({ feliz: -10 }); return 'O inquérito não deu em nada. O delegado disse que você é a vítima número 212.'; } },
+              { t: '😶 Engolir a lição', f: () => { mod({ feliz: -12 }); encerrar(a, 'golpe', { icone: '🕳️', texto: `Perdeu ${fmtCurto(perdido)} no golpe de ${p.nome}, ${ga(p, 'o consultor', 'a consultora')} de confiança.`, peso: 4 }); return 'Você guardou o cartão dourado na carteira, para nunca mais esquecer.'; } },
+            ] };
+        }
+        if (d.golpe) {
+          return { texto: `Você viu no jornal: ${p.nome} ${p.sobrenome} foi pres${ga(p, 'o', 'a')} por sumir com o dinheiro de dezenas de clientes. Você nunca entregou um centavo além das taxas.`, fim: true,
+            opcoes: [{ t: '😮‍💨 Ufa', f: () => { mod({ feliz: 4 }); encerrar(a, 'escapou', { icone: '🕵️', texto: `Desconfiou de ${p.nome} a tempo: era golpe.`, peso: 3 }); return 'Você rasgou o cartão dourado e pagou um café para si mesm' + gv('o', 'a') + '.'; } }] };
+        }
+        const v = d.gest;
+        return { texto: `${p.nome} vai se aposentar e marcou um almoço para entregar tudo${v ? `: a carteira sob gestão está em ${fmt(v)}` : ''}. "Foi uma honra cuidar do seu dinheiro."`, fim: true,
+          opcoes: [
+            { t: '🥂 Receber e agradecer', f: () => { const x = devolverGestao(a); p.rel = clamp(p.rel + 10); encerrar(a, 'fiel', { icone: '🧑‍💼', texto: `${p.nome} cuidou do seu dinheiro por anos, com honestidade.`, peso: 3 }); return x ? `${fmt(x)} de volta na conta. E um amigo para a vida.` : 'Um abraço e uma planilha de presente.'; } },
+          ] };
+      },
+    },
+    resumo: (a, p) => `${a.dados.gest > 0 ? `Sob gestão: ${fmtCurto(a.dados.gest)}` : 'Só recomendações'}. Taxa: ${fmtCurto(a.dados.taxa || 0)}/ano.`,
+    luto: (a, p) => { const v = devolverGestao(a); return `${p.nome}, ${ga(p, 'seu consultor', 'sua consultora')}, faleceu.${v ? ` A família devolveu ${fmt(v)} da carteira.` : ''} Você guardou a última planilha.`; },
+  };
+
+  // =====================================================================
+  //  7 · O(A) RIVAL BILIONÁRIO(A) (fase 4 · R7, com ranking.js)
+  //  Começa quando o jogador entra no Top 10 do Ranking dos Mais Ricos: o NPC
+  //  logo acima vira uma pessoa real e o duelo dura 3 capítulos.
+  // =====================================================================
+  const RK = () => globalThis.RANKING || null;
+  const magnata = {
+    id: 'magnata', icone: '💼', total: 3, p: 1,
+    nome: (p) => ga(p, 'O rival bilionário', 'A rival bilionária'),
+    pode: () => V.idade >= 18 && !!(RK() && RK().rivalPendente && RK().rivalPendente()),
+    iniciar(a) {
+      const n = RK() ? (RK().rival() || RK().npc(0)) : null;
+      if (RK() && RK().rivalIniciado) RK().rivalIniciado();
+      const p = marcar(novaPessoa('amigo', n ? { nome: n.nome, sobrenome: n.sobrenome, sexo: n.sexo, idade: n.idade, rel: R(10, 25) } : { idadeBase: V.idade + 15, rel: R(10, 25) }), 'magnata', ['Rival bilionário', 'Rival bilionária']);
+      a.pessoaId = p.id; a.dados = { idx: n ? n.idx : -1, r: 0 };
+      return { texto: `${p.nome} ${p.sobrenome}${n ? `, ${n.pos}ª fortuna do país (${n.setor.toLowerCase()})` : ''}, comentou a sua capa de revista num podcast: "Dinheiro novo faz muito barulho. Quero ver durar."`,
+        opcoes: [
+          { t: '🎩 Responder com elegância', f: () => { a.dados.r += 1; return `Você mandou um bilhete: "Obrigad${gv('o', 'a')} pela atenção. Nos vemos no topo." ${p.nome} emoldurou, dizem.`; } },
+          { t: '🥊 Comprar a briga em público', f: () => { a.dados.r -= 1; V.fama = clamp((V.fama || 0) + 3); return 'Sua resposta virou manchete. Os jornais de economia amaram a novela.'; } },
+          { t: '🤐 Ignorar', f: () => `Silêncio. ${p.nome} odiou mais isso do que qualquer resposta.` },
+        ] };
+    },
+    proximo: (a) => V.idade + R(2, 4),
+    caps: {
+      2(a, p) {
+        const x = Math.max(200000, Math.round(Math.max(0, V.dinheiro) * 0.08 / 1000) * 1000);
+        const item = pick(['o time de futebol da sua infância', 'a mansão mais famosa do litoral', 'um quadro de um pintor lendário', 'a fazenda onde gravaram a novela mais vista do país']);
+        return { texto: `Leilão de ${item}. Na primeira fila, você e ${p.nome}. Os lances passam de ${fmtCurto(x)} e a sala inteira olha para vocês dois.`,
+          opcoes: [
+            { t: `🔨 Cobrir o lance (${fmtCurto(x)})`, off: V.dinheiro < x, f: () => { comCat('avulso', () => din(-x)); a.dados.r -= 1; a.dados.venceu = 1; mod({ feliz: 6 }); V.fama = clamp((V.fama || 0) + 4); if (RK() && a.dados.idx >= 0) RK().ajustar(a.dados.idx, 0.97); return `Arrematado! ${p.nome} saiu pela porta dos fundos, sem falar com a imprensa.`; } },
+            { t: `🤝 Propor comprar junto com ${p.nome}`, off: V.dinheiro < x / 2, f: () => { comCat('avulso', () => din(-Math.round(x / 2))); a.dados.r += 2; p.rel = clamp(p.rel + 15); return `${p.nome} riu alto e apertou a sua mão. Sócios de ${item}. Quem diria.`; } },
+            { t: '🙋 Deixar levar', f: () => { if (RK() && a.dados.idx >= 0) RK().ajustar(a.dados.idx, 1.02); return `${p.nome} levou e mandou uma foto para você. Sem legenda. Não precisava.`; } },
+          ] };
+      },
+      3(a, p) {
+        const n = RK() && a.dados.idx >= 0 ? RK().npc(a.dados.idx) : null;
+        const meu = (() => { try { return patrimonio(); } catch (_) { return V.dinheiro; } })();
+        const ganhei = !n || meu > n.valor;
+        if (a.dados.r >= 1) {
+          return { texto: `${p.nome} te convidou para um jantar, só os dois: "Passamos anos brigando no jornal. Que tal uma fundação juntos?"`, fim: true,
+            opcoes: [
+              { t: '🍷 Aceitar o jantar', f: () => { p.tipo = 'amigo'; p.rel = 80; p.papel = ['Ex-rival bilionário', 'Ex-rival bilionária']; karma(3); encerrar(a, 'alianca', { icone: '🤝', texto: `De rival bilionári${ga(p, 'o', 'a')} a parceri${ga(p, 'o', 'a')}: ${p.nome} ${p.sobrenome}.`, peso: 4 }); return 'Vocês riram das manchetes antigas. A fundação saiu no ano seguinte.'; } },
+              { t: '🙅 Recusar com educação', f: () => { encerrar(a, 'respeito', { texto: `Terminou a rivalidade com ${p.nome} em respeito mútuo.`, peso: 3 }); return 'Cada um no seu prédio. Mas agora se cumprimentam no elevador do poder.'; } },
+            ] };
+        }
+        if (ganhei) {
+          return { texto: `A nova lista saiu: você passou ${p.nome}. ${ga(p, 'Ele', 'Ela')} mandou flores com um cartão curto: "Por enquanto."`, fim: true,
+            opcoes: [
+              { t: '💐 Mandar flores de volta', f: () => { p.rel = clamp(p.rel + 15); mod({ feliz: 6 }); encerrar(a, 'vitoria', { icone: '🏆', texto: `Passou ${p.nome} ${p.sobrenome} no ranking dos mais ricos.`, peso: 4 }); return 'O florista ficou rico com a rivalidade de vocês.'; } },
+              { t: '📣 Comemorar em público', f: () => { V.fama = clamp((V.fama || 0) + 4); p.rel = clamp(p.rel - 10); encerrar(a, 'vitoria', { icone: '🏆', texto: `Passou ${p.nome} ${p.sobrenome} no ranking e fez questão de contar.`, peso: 4 }); return 'Foguetório no terraço. A rivalidade vai atravessar gerações.'; } },
+            ] };
+        }
+        return { texto: `${p.nome} continua à sua frente na lista e deu uma entrevista sobre "gente que sobe rápido e cai mais rápido ainda".`, fim: true,
+          opcoes: [
+            { t: '🎯 Prometer alcançar', f: () => { mod({ feliz: -2 }); encerrar(a, 'derrota', { icone: '💼', texto: `Ficou atrás de ${p.nome} ${p.sobrenome}, ${ga(p, 'o eterno rival', 'a eterna rival')} bilionári${ga(p, 'o', 'a')}.`, peso: 3 }); return 'Você colou a entrevista no espelho do banheiro.'; } },
+            { t: '😌 Deixar a disputa para lá', f: () => { karma(2); mod({ feliz: 3 }); encerrar(a, 'paz', { texto: `Largou a disputa com ${p.nome} e foi viver.`, peso: 3 }); return 'Você parou de ler a lista. Dormiu melhor.'; } },
+          ] };
+      },
+    },
+    resumo: (a, p) => { const n = RK() && a.dados.idx >= 0 ? RK().npc(a.dados.idx) : null; return `${n ? `${n.pos}ª fortuna do país (${fmtCurto(n.valor)}). ` : ''}Clima: ${a.dados.r >= 1 ? 'respeito' : a.dados.r <= -1 ? 'guerra' : 'frio'}.`; },
+    luto: (a, p) => `${p.nome} ${p.sobrenome}, ${ga(p, 'seu rival bilionário', 'sua rival bilionária')}, faleceu. O velório teve mais jornalistas que parentes. Você mandou a maior coroa de flores.`,
+  };
+
+  const DEFS = [rival, amor, socio, segredo, rixa, consultor, magnata];
 
   // =====================================================================
   //  MOTOR
@@ -558,6 +772,7 @@
       mostrar(a, r, 1);
       return '';
     },
+    gestao() { const a = V && V.arcos && V.arcos.ativos.find((x) => x.id === 'consultor'); return a && a.dados ? Math.round(a.dados.gest || 0) : 0; },
     pendentes() {
       if (!V || !V.arcos) return [];
       return V.arcos.ativos.map((a) => { const p = pessoa(a), d = def(a.id); return p ? `A história com ${p.nome} (${d.nome(p).toLowerCase()}) ficou sem final.` : ''; }).filter(Boolean);
@@ -571,10 +786,17 @@
       const origRotulo = rotulo;
       rotulo = function (p) { return p && Array.isArray(p.papel) ? p.papel[p.sexo === 'F' ? 1 : 0] : origRotulo(p); };
       // (o limite de eventos em ano com capítulo agora é do anoEventos do app.js: vale para qualquer decisão de módulo)
+      if (globalThis.BALANCO && BALANCO.CATS) {
+        BALANCO.CATS.consultor = { ic: '🧑‍💼', nome: 'Consultor financeiro' };
+        BALANCO.CATS.gestao = { ic: '📁', nome: 'Dinheiro sob gestão' };
+        if (BALANCO.TRANSF) BALANCO.TRANSF.add('gestao');
+      }
     },
+    // o dinheiro entregue ao consultor continua sendo seu (até sumir)
+    patrimonio() { return V && V.arcos ? ARCOS.gestao() : 0; },
     migrar: migrarArcos,
     nascer() { V.arcos = novoEstado(); },
     herdar() { V.arcos = novoEstado(); V.pessoas.forEach((p) => { delete p.arco; delete p.papel; delete p.arcoFim; }); },
-    ano: anoArcos,
+    ano() { if (!V || !V.arcos) return; try { tickConsultor(); } catch (e) { console.error('arcos.consultor', e); } anoArcos(); },
   });
 })();

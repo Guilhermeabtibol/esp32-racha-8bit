@@ -14,6 +14,8 @@ const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const P = (p) => Math.random() < p;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const clamp = (x, a = 0, b = 100) => Math.max(a, Math.min(b, Math.round(x)));
+// definido cedo: a migração de saves antigos (migrar, logo abaixo) já usa o ano atual
+const anoAtual = () => V.anoNasc + V.idade;
 const fmt = (n) => (n < 0 ? '-' : '') + 'R$ ' + Math.abs(Math.round(n)).toLocaleString('pt-BR');
 const fmtCurto = (n) => {
   const a = Math.abs(n), s = n < 0 ? '-' : '';
@@ -82,7 +84,32 @@ const save = () => {
 };
 
 let tab = 'vida';
-let fila = [];          // eventos com escolha esperando resposta
+let fila = novaFila();  // eventos com escolha esperando resposta
+// Q3 (fase 4): cada modal que entra na fila ganha a categoria do balanço de quem o abriu
+// (m.cat, o tipo do modal ou o módulo que estava rodando). As opções rodam dentro dela.
+function novaFila() {
+  const a = [];
+  Object.defineProperty(a, 'push', { value(...ms) { ms.forEach(marcarCat); return Array.prototype.push.apply(a, ms); } });
+  return a;
+}
+function catDoModal(m) {
+  if (m.cat) return m.cat;
+  const cl = String(m.classe || '');
+  if (/capitulo/.test(cl)) return 'arcos';
+  if (/encruzilhada|decada|meta|sonho|estagnacao/.test(cl)) return 'destino';
+  const atual = globalThis.BALANCO && BALANCO.catAtual ? BALANCO.catAtual() : null;
+  if (atual && atual !== 'avulso') return atual;
+  if (/cena|momento|dinastia|carta|mundo/.test(cl)) return 'eventos';
+  return null;
+}
+function marcarCat(m) {
+  if (!m || typeof m !== 'object' || m.__cat || !globalThis.BALANCO || !BALANCO.com) return m;
+  const c = catDoModal(m);
+  Object.defineProperty(m, '__cat', { value: c || '-', enumerable: false });
+  if (c) (m.opcoes || []).forEach((o) => { if (o && typeof o.f === 'function') { const f = o.f; o.f = function (...a) { return BALANCO.com(c, () => f.apply(this, a)); }; } });
+  return m;
+}
+const comCat = (c, fn) => (c && globalThis.BALANCO && BALANCO.com ? BALANCO.com(c, fn) : fn());
 let modalAberto = false;
 
 // =====================================================================
@@ -133,7 +160,6 @@ const STATS = [
 
 function mod(o) { for (const k in o) V.st[k] = clamp(V.st[k] + o[k]); }
 function din(x) { V.dinheiro = Math.round(V.dinheiro + x); }
-const anoAtual = () => V.anoNasc + V.idade;
 
 function add(texto, tipo = '') {
   let e = V.log[V.log.length - 1];
@@ -192,13 +218,16 @@ function continuarComo(fid) {
   const f = velho.pessoas.find((p) => p.id === fid);
   const herdeiros = velho.pessoas.filter((p) => p.vivo && p.tipo === 'filho');
   const empresas = velho.empresas || [];
-  const heranca = Math.max(0, Math.round(((patrimonio() - valorEmpresas()) * 0.85) / herdeiros.length));
+  // Q2/F4: a divisão da herança é explicada; testamento.js pode devolver outra divisão pelo gancho 'heranca'
+  const base = divisaoPadrao(herdeiros, f);
+  const div = hook('heranca', velho, herdeiros, base).find((x) => x && typeof x === 'object' && typeof x.valor === 'number') || base;
+  const heranca = Math.max(0, Math.round(div.valor));
   const conj = velho.pessoas.find((p) => p.tipo === 'conjuge' || p.tipo === 'parceiro');
   V = {
     nome: f.nome, sobrenome: f.sobrenome, sexo: f.sexo, cidade: velho.cidade, anoNasc: anoAtual() - f.idade,
     idade: f.idade, seq: 0, geracao: (velho.geracao || 1) + 1,
     st: { feliz: R(40, 70), saude: clamp(R(60, 100) - f.idade / 3), intel: clamp((velho.st.intel + R(10, 90)) / 2), beleza: clamp((velho.st.beleza + R(10, 90)) / 2) },
-    fama: Math.round(velho.fama / 2), dinheiro: heranca, log: [], pessoas: [], bens: [], doencas: [], feitos: [], acoes: {},
+    fama: Math.round(velho.fama / 2), dinheiro: 0, log: [], pessoas: [], bens: [], doencas: [], feitos: [], acoes: {},
     escola: null, edu: { form: f.idade >= 18 ? 2 : f.idade >= 15 ? 1 : 0, nota: R(45, 75), facul: null, cursos: [] },
     trab: null, aposentado: false, pensao: 0, moraComPais: f.idade < 18, cnh: false, morto: false, causa: '',
   };
@@ -213,11 +242,25 @@ function continuarComo(fid) {
   if (conj) V.pessoas.push({ ...conj, id: ++V.seq, tipo: conj.sexo === 'F' ? 'mae' : 'pai', rel: R(50, 85) });
   herdeiros.filter((h) => h.id !== fid).forEach((h) => V.pessoas.push({ ...h, id: ++V.seq, tipo: 'irmao', rel: R(40, 80) }));
   migrar();
+  // a herança entra no 1º balanço do herdeiro como categoria própria (não some no saldo inicial)
+  if (heranca) { if (globalThis.BALANCO && BALANCO.registrarHeranca) BALANCO.registrarHeranca(heranca, div.linhas); else din(heranca); }
   hook('herdar', velho, f);
   add(`Você é ${nomeCompleto(V)}, ${V.geracao}ª geração da família.`, 'big');
-  add(`${velho.nome} faleceu e deixou ${fmt(heranca)} de herança para você.`);
+  add(`${velho.nome} faleceu e deixou ${fmt(heranca)} de herança para você.`, 'money');
+  if (div.linhas && div.linhas.length) add(`📜 ${div.linhas.join(' · ')}`, 'dim');
   tab = 'vida';
   save(); render();
+}
+
+// Divisão sem testamento (regra de sempre, agora explicada): patrimônio fora as empresas,
+// -15% de custos e impostos de inventário, dividido igualmente entre os filhos vivos.
+function divisaoPadrao(herdeiros, f) {
+  const bruto = Math.max(0, Math.round(patrimonio() - valorEmpresas()));
+  const custo = Math.round(bruto * 0.15);
+  const n = Math.max(1, herdeiros.length);
+  const valor = Math.max(0, Math.round((bruto - custo) / n));
+  return { bruto, custo, n, valor, fid: f ? f.id : null,
+    linhas: [`Patrimônio ${fmtCurto(bruto)}`, `-${fmtCurto(custo)} de custos e impostos de inventário (15%)`, n > 1 ? `÷ ${n} filhos = ${fmtCurto(valor)}` : `= ${fmtCurto(valor)} para você`] };
 }
 
 // =====================================================================
@@ -342,11 +385,17 @@ function anoTrabalho() {
 }
 
 function anoPensao() {
-  if (V.aposentado) { din(V.pensao); add(`🏖️ Aposentadoria: +${fmt(V.pensao)}`, 'money'); }
-  else if (V.idade === 65 && !V.trab) {
-    V.aposentado = true; V.pensao = 18000;
-    add('Você passou a receber a aposentadoria do INSS.');
+  if (V.aposentado) { din(V.pensao); add(`🏖️ Aposentadoria: +${fmt(V.pensao)}`, 'money'); return; }
+  if (V.trab) return;
+  // R4: sem PREVIDENCIA, a regra antiga (piso aos 65); com ela, anos de contribuição e média salarial
+  if (!globalThis.PREVIDENCIA) {
+    if (V.idade === 65) { V.aposentado = true; V.pensao = 18000; add('Você passou a receber a aposentadoria mínima do INSS (R$ 18 mil por ano): é o piso pago a quem não tem emprego aos 65.'); }
+    return;
   }
+  const b = PREVIDENCIA.aoFicarSemTrabalho();
+  if (!b) return;
+  V.aposentado = true; V.pensao = b.valor;
+  add(`🏖️ Você passou a receber ${b.nome}: ${fmt(b.valor)}/ano. ${b.explica}`);
 }
 
 function anoContas() {
@@ -424,7 +473,7 @@ function morrer(causa) {
     filhos: V.pessoas.filter((p) => p.tipo === 'filho').length, geracao: V.geracao || 1, ...(V.deus ? { deus: true } : {}) });   // deus: vida no Modo Deus (não conta em recordes)
   hook('morrer', causa);   // módulos completam S.cemiterio[0] (nota, título, sonho...)
   S.cemiterio = S.cemiterio.slice(0, 50);
-  fila = [];
+  fila = novaFila();
   return true;
 }
 
@@ -491,8 +540,10 @@ function terFilho(p) {
 }
 function aposentar() {
   if (!V.trab) return;
-  V.pensao = Math.max(18000, Math.round(V.trab.salario * (V.trab.publico ? 0.8 : 0.45)));   // servidor se aposenta melhor
-  add(`Você se aposentou como ${V.trab.cargo}. Aposentadoria: ${fmt(V.pensao)}/ano.`, 'good');
+  // R4: previdencia.js calcula pelos anos de contribuição, média salarial e idade (servidor mantém 80% do salário)
+  const b = globalThis.PREVIDENCIA ? PREVIDENCIA.beneficio({ publico: !!V.trab.publico, salario: V.trab.salario }) : null;
+  V.pensao = b ? b.valor : Math.max(18000, Math.round(V.trab.salario * (V.trab.publico ? 0.8 : 0.45)));   // servidor se aposenta melhor
+  add(`Você se aposentou como ${V.trab.cargo}. Aposentadoria: ${fmt(V.pensao)}/ano.${b && b.explica ? ' ' + b.explica : ''}`, 'good');
   V.trab = null; V.aposentado = true;
 }
 function irPara(t) { tab = t; }
@@ -548,7 +599,9 @@ function anoInvest() {
   anoEmpresas();
   const passiva = divs + alug + Math.max(0, juros);
   V.marcos.maxDiv = Math.max(V.marcos.maxDiv || 0, divs);
-  if (V.idade >= 18 && passiva > 0 && V.marcos.custoAno && passiva >= V.marcos.custoAno) V.marcos.vivendoDeRenda = true;
+  // F1: o marco "vivendo de renda" lê o mesmo cálculo do Número da Liberdade (balanco.js)
+  const lib = globalThis.BALANCO && BALANCO.liberdade ? BALANCO.liberdade() : null;
+  if (lib ? lib.livre : V.idade >= 18 && passiva > 0 && V.marcos.custoAno && passiva >= V.marcos.custoAno) V.marcos.vivendoDeRenda = true;
   const partes = [];
   if (base > 0) partes.push(`carteira ${ganho >= 0 ? '+' : ''}${fmtCurto(ganho)} (${Math.round((ganho / base) * 100)}%)`);
   if (divs) partes.push(`dividendos +${fmtCurto(divs)}`);
@@ -906,7 +959,7 @@ function acaoChefe(a) {
   const lim = (k, n) => { if (usos(k) >= n) { toast('Você já fez isso o bastante este ano.'); return false; } usar(k); return true; };
   switch (a) {
     case 'chefeConversar': if (lim('chefeConversar', 2)) acao(() => { c.rel = clamp(c.rel + R(2, 6)); return `Você conversou com ${c.nome} sobre ${pick(['o projeto novo', 'futebol', 'os filhos dele(a)', 'as metas do trimestre', 'a série do momento'])}.`; }); break;
-    case 'chefeAlmoco': if (V.dinheiro < 120) { toast('Você precisa de R$ 120.'); break; } if (lim('chefeAlmoco', 1)) acao(() => { din(-120); c.rel = clamp(c.rel + R(5, 10)); return `Você chamou ${c.nome} para almoçar e pagou a conta. Rendeu um papo ótimo.`; }); break;
+    case 'chefeAlmoco': if (V.dinheiro < 120) { toast('Você precisa de R$ 120.'); break; } if (lim('chefeAlmoco', 1)) acao(() => { din(-120); c.rel = clamp(c.rel + R(5, 10)); return `Você chamou ${c.nome} para almoçar e pagou a conta. Rendeu um papo ótimo.`; }, 'salario'); break;
     case 'puxarSaco': if (lim('puxarSaco', 2)) acao(() => {
       c.rel = clamp(c.rel + R(3, 9));
       if (P(0.35)) { (t.colegas || []).forEach((x) => (x.rel = clamp(x.rel - 12))); karma(-1); return `Você elogiou a gravata de ${c.nome} três vezes. Os colegas reviraram os olhos.`; }
@@ -974,7 +1027,7 @@ function acaoConcurso(a) {
   if (a === 'estudarConc' && lim('estudarConc', 2)) acao(() => { V.concurso.preparo = clamp(V.concurso.preparo + R(5, 10)); V.concurso.estudou = V.idade; mod({ feliz: -2, intel: R(0, 1) }); return 'Você passou o fim de semana resolvendo questões de provas antigas.'; });
   if (a === 'cursinho') {
     if (V.dinheiro < 4000) return toast('O cursinho custa R$ 4.000.');
-    if (lim('cursinho', 1)) acao(() => { din(-4000); V.concurso.preparo = clamp(V.concurso.preparo + R(12, 20)); V.concurso.estudou = V.idade; mod({ feliz: -3, intel: R(1, 2) }); return 'Você fez um ano de cursinho preparatório para concursos.'; });
+    if (lim('cursinho', 1)) acao(() => { din(-4000); V.concurso.preparo = clamp(V.concurso.preparo + R(12, 20)); V.concurso.estudou = V.idade; mod({ feliz: -3, intel: R(1, 2) }); return 'Você fez um ano de cursinho preparatório para concursos.'; }, 'estudo');
   }
 }
 
@@ -1034,13 +1087,13 @@ function horaExtra() {
   if (!t) return;
   if (usos('horaExtra') >= 2) return toast('Você já fez hora extra demais este ano.');
   usar('horaExtra');
-  acao(() => { const x = Math.round(t.salario * 0.04); din(x); t.desemp = clamp(t.desemp + 2); mod({ saude: -R(1, 3), feliz: -2 }); return `⏱️ Você fez hora extra o mês inteiro e ganhou ${fmt(x)}.`; });
+  acao(() => { const x = Math.round(t.salario * 0.04); din(x); t.desemp = clamp(t.desemp + 2); mod({ saude: -R(1, 3), feliz: -2 }); return `⏱️ Você fez hora extra o mês inteiro e ganhou ${fmt(x)}.`; }, 'salario');
 }
 
 // ---------- modal
 function modal(m) { fila.push(m); if (!modalAberto) proximoModal(); }
 function proximoModal() {
-  const m = fila.shift();
+  const m = marcarCat(fila.shift());
   const box = $('#modal');
   if (!m) { modalAberto = false; box.classList.add('hidden'); return; }
   modalAberto = true;
@@ -1085,8 +1138,9 @@ function toast(t) {
 }
 
 // Executa uma ação: aplica, registra no diário e atualiza a tela
-function acao(fn) {
-  const r = fn();
+// cat (opcional): categoria do balanço para o dinheiro que a ação mexer (Q3)
+function acao(fn, cat) {
+  const r = comCat(cat, fn);
   if (typeof r === 'string' && r) { add(r); toast(r); }
   if (V.st.saude <= 0) checaMorte();
   save();
@@ -1182,8 +1236,8 @@ function fazerAtividade(id) {
   if (usos(a.id) >= a.max) return toast('Você já fez isso o bastante este ano.');
   if (custo > V.dinheiro) return toast(`Você precisa de ${fmt(custo)}.`);
   usar(a.id);
-  if (custo) din(-custo);
-  acao(a.f);
+  if (custo) comCat('atividades', () => din(-custo));
+  acao(a.f, 'atividades');
 }
 
 // =====================================================================
@@ -1560,11 +1614,12 @@ function abrirPessoa(id) {
     } });
     if (p.tipo === 'conjuge' && V.idade <= 50) op.push({ t: '👶 Ter um filho', f: () => lim() ? terFilho(p) : '' });
     op.push({ t: '😤 Discutir', f: () => lim() ? (p.rel = clamp(p.rel - R(5, 15)), `Você discutiu com ${p.nome}.`) : '' });
+    if (globalThis.BALANCO && BALANCO.opcoesPessoa) op.push(...BALANCO.opcoesPessoa(p));   // R10: dívidas de honra
     if (p.tipo === 'parceiro') op.push({ t: '💔 Terminar', ruim: true, f: () => terminar(p) });
     if (p.tipo === 'conjuge') op.push({ t: '📄 Divorciar', ruim: true, f: () => terminar(p) });
   }
   op.push({ t: 'Fechar', f: () => '' });
-  modal({ titulo: nomeCompleto(p),
+  modal({ titulo: nomeCompleto(p), cat: 'familia',
     html: `<div class="pessoa-topo">${p.tipo !== 'pet' ? anel(p.rel, 'Relação', `<span class="av-g">${avatarPessoa(p)}</span>`) : `<div class="anel"><div class="anel-miolo solo"><span class="av-g">${avatarPessoa(p)}</span></div></div>`}
       <div class="pt-info"><span class="tag">${rotulo(p)}</span><span class="mini">${p.idade} ${p.idade === 1 ? 'ano' : 'anos'}</span>${p.tipo !== 'pet' ? `<b class="pt-rel">${p.rel}%</b><span class="mini">de relação</span>` : ''}</div></div>`,
     opcoes: op });
@@ -1682,22 +1737,23 @@ function secaoConquistas() {
   }).join('')}</div>`;
 }
 
-function telaBens() {
+// a tela de Bens em partes: modulos/investir-ui.js monta as sub-abas de Finanças com elas
+function partesBens() {
   const maior = V.idade >= 18;
-  // ordem: resumo, moradia, seus bens, investimentos, CNH e por último as lojas (recolhíveis)
-  let h = `<section class="bens"><div class="card resumo">
+  const p = {};
+  p.resumo = `<div class="card resumo">
     <div class="saldo"><span class="mini">Saldo</span><b class="${V.dinheiro < 0 ? 'neg' : ''}">${fmt(V.dinheiro)}</b></div>
     <div class="resumo-grid"><div><span class="mini">Patrimônio</span><b>${fmtCurto(patrimonio())}</b></div>
       <div><span class="mini">Bens</span><b>${V.bens.length}</b></div></div></div>`;
-  if (globalThis.BALANCO) h += BALANCO.cartao();   // balanço financeiro do ano
-  h += '<h3>🏠 Moradia</h3><div class="card moradia">';
+  p.balanco = globalThis.BALANCO ? BALANCO.cartao() : '';   // balanço financeiro do ano
+  let h = '<h3>🏠 Moradia</h3><div class="card moradia">';
   if (imoveis().some((b) => b.moro)) h += `<p>Você mora no seu imóvel: ${esc(imoveis().find((b) => b.moro).nome)}.</p>`;
   else if (V.moraComPais) h += `<p>Você mora com ${pais().length ? 'seus pais' : 'a família'}.</p>${maior ? '<button class="btn" data-a="sair">🧳 Sair de casa (aluguel R$ 18 mil/ano)</button>' : ''}`;
   else h += `<p>Você mora de aluguel.</p>${pais().length ? '<button class="btn" data-a="voltarCasa">Voltar a morar com os pais</button>' : ''}`;
-  h += '</div>';
-  const depois = secaoInvest() + secaoCNH();
+  p.moradia = h + '</div>';
+  p.bens = '';
   if (V.bens.length) {
-    h += `<h3>📦 Seus bens</h3><div class="list">${V.bens.map((b, i) => {
+    p.bens = `<h3>📦 Seus bens</h3><div class="list">${V.bens.map((b, i) => {
       const d = b.tipo === 'veiculo' ? VEICULOS.find((x) => x.id === b.id) : imovelInfo(b.id);
       const situ = b.tipo === 'imovel' ? (b.moro ? ' · 🏡 você mora aqui' : b.alugado ? ' · 🔑 alugado' : ' · vazio') : '';
       const botoes = b.tipo === 'veiculo' ? `<button class="btn small" data-trocar="${i}">Trocar</button>`
@@ -1706,19 +1762,25 @@ function telaBens() {
         <span class="row">${botoes}<button class="btn small" data-vender="${i}">Vender</button></span></div>`;
     }).join('')}</div>`;
   }
-  h += depois;
+  p.invest = secaoInvest();
+  p.cnh = secaoCNH();
   const loja = (titulo, lista, tipo) => {
     const podeComprar = lista.filter((x) => maior && V.dinheiro >= x.preco).length;
     return `<details class="secao"><summary><h3>${titulo}</h3><span class="mini">${maior ? `${podeComprar} ao seu alcance` : 'a partir dos 18'}</span></summary><div class="list">${lista.map((x) => `<div class="item ${!maior || V.dinheiro < x.preco ? 'off' : ''}">
     <div><b>${x.icone} ${x.nome}</b><div class="mini">${fmt(x.preco)}${tipo === 'veiculo' ? ` · CNH ${x.cat || 'B'} · manutenção 4%/ano` : ' · IPTU 0,8%/ano, valoriza'}</div></div>
     ${maior && V.dinheiro >= x.preco ? `<button class="btn small" data-comprar="${tipo}:${x.id}">Comprar</button>` : ''}</div>`).join('')}</div></details>`;
   };
-  if (!maior) h += '<p class="muted center">Você poderá comprar coisas quando fizer 18 anos.</p>';
-  h += '<h3 class="grupo">🛒 Comprar</h3>';
-  h += loja('🚗 Veículos', VEICULOS, 'veiculo');
-  h += loja('🏡 Imóveis', IMOVEIS, 'imovel');
-  h += loja('🏬 Imóveis comerciais', IMOVEIS_COM, 'imovel');
-  return h + '</section>';
+  p.lojaVeiculos = loja('🚗 Veículos', VEICULOS, 'veiculo');
+  p.lojaImoveis = loja('🏡 Imóveis', IMOVEIS, 'imovel');
+  p.lojaComerciais = loja('🏬 Imóveis comerciais', IMOVEIS_COM, 'imovel');
+  p.menor = maior ? '' : '<p class="muted center">Você poderá comprar coisas quando fizer 18 anos.</p>';
+  return p;
+}
+
+function telaBens() {
+  // ordem: resumo, moradia, seus bens, investimentos, CNH e por último as lojas (recolhíveis)
+  const p = partesBens();
+  return `<section class="bens">${p.resumo}${p.balanco}${p.moradia}${p.bens}${p.invest}${p.cnh}${p.menor}<h3 class="grupo">🛒 Comprar</h3>${p.lojaVeiculos}${p.lojaImoveis}${p.lojaComerciais}</section>`;
 }
 
 function comprar(chave) {
@@ -1778,11 +1840,26 @@ function telaMorte() {
       <div class="row-between"><span>Filhos</span><b>${V.pessoas.filter((p) => p.tipo === 'filho').length}</b></div>
       <div class="row-between"><span>Geração</span><b>${V.geracao || 1}ª</b></div>
     </div>
+    ${filhos.length ? cartaoHeranca(filhos) : ''}
     ${filhos.length ? `<h3>Continuar a família</h3><div class="list">${filhos.map((f) => `<button class="item pessoa" data-herdeiro="${f.id}">
       <div class="av">${avatarPessoa(f)}</div><div class="grow"><b>${esc(f.nome)}</b><div class="mini">${rotulo(f)} · ${f.idade} anos</div></div><span>›</span></button>`).join('')}</div>` : ''}
     <button class="btn primary big" data-a="novaVida">🌱 Começar uma nova vida</button>
     <button class="btn" data-a="verDiario">📖 Ver o diário desta vida</button>
   </section>`;
+}
+
+// Q2: de onde vem a herança de cada filho (testamento.js dá a prévia detalhada, se existir)
+function cartaoHeranca(filhos) {
+  const pv = globalThis.TESTAMENTO && TESTAMENTO.previa ? TESTAMENTO.previa() : null;
+  if (pv) {
+    const linhas = [['Patrimônio (fora empresas)', fmt(pv.bruto)], ['Imposto sobre herança', '-' + fmt(pv.imposto)], ['Custos de inventário', '-' + fmt(pv.custoInventario)]]
+      .concat(pv.porHerdeiro.map((h) => [h.nome, fmt(h.valor)]));
+    return `<div class="card"><h3>🕊️ A herança</h3>${linhas.map(([a, b]) => `<div class="row-between"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}${pv.nota ? `<p class="mini">${esc(pv.nota)}</p>` : ''}</div>`;
+  }
+  const d = divisaoPadrao(filhos, null);
+  return `<div class="card"><h3>🕊️ A herança</h3><div class="row-between"><span>Patrimônio (fora empresas)</span><b>${fmt(d.bruto)}</b></div>
+    <div class="row-between"><span>Custos e impostos de inventário (15%)</span><b>-${fmt(d.custo)}</b></div>
+    <div class="row-between"><span>Para cada filho (${d.n})</span><b>${fmt(d.valor)}</b></div><p class="mini">As empresas vão inteiras para quem continuar a família.</p></div>`;
 }
 
 // ---------- Ajustes

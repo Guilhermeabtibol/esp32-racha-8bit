@@ -8,6 +8,9 @@
 //    💡2 MUNDO     → faixa da era + folha de manchetes; linhas "📰" no diário
 //    💡6 cenas     → .sheet.cena (m.cena) e .sheet.carta
 //    💡8 S.lendas  → tela 🏛️ Mural de Lendas (telas.lendas, tab = 'lendas')
+//    Fase 4: linhas do painel Agora (itensAgora), cenas crise/liberdade/
+//    historia/capa/leao/testamento (classe na folha), e no Mural
+//    "🌍 Você na História" (HISTORIA/MUNDO.feitos) e obras e fundações.
 //  Tudo tolerante: back ausente, null ou com erro = a parte não aparece.
 //  destino-ui.js monta estes blocos dentro de topoNova, topoVida e da
 //  tela de morte (globalThis.__lendasUI); aqui ficam secao('pessoas'),
@@ -296,10 +299,37 @@
     if (!V || V.morto) return '';
     return blocoPromessas() + blocoRedencao() + faixaEra();
   }
+  // Q1 · linhas curtas para o painel "Agora" recolhido (destino-ui.js monta o painel)
+  // formato: { tipo, ic, nome, pct?, det? }
+  function prazoCurto(p) {
+    if (typeof p === 'number' && isFinite(p)) return p > 200 ? `até ${p}` : `até os ${p}`;
+    return txt(p);
+  }
+  function itensAgora() {
+    if (!V || V.morto) return [];
+    const out = [];
+    const e = back('REDENCAO', 'estado');
+    if (e && typeof e === 'object' && e.ativa) {
+      const ms = lista(e.marcos).filter((m) => m && m.nome);
+      let p = e.pct;
+      if (typeof p !== 'number' || !isFinite(p)) p = ms.length ? (ms.filter((m) => m.feito).length / ms.length) * 100 : 0;
+      out.push({ tipo: 'redencao', ic: '🌱', nome: 'Volta por cima', pct: pct(p) });
+    }
+    const ps = lista(back('PROMESSAS', 'lista')).filter((p) => p && typeof p === 'object' && p.texto && p.estado !== 'cumprida' && p.estado !== 'quebrada');
+    for (const p of ps) out.push({ tipo: 'promessa', ic: txt(p.icone) || '🤞', nome: `“${txt(p.texto)}”`, det: p.prazo !== undefined && p.prazo !== null ? prazoCurto(p.prazo) : '' });
+    const er = era();
+    if (er) { const n = manchetes().length; out.push({ tipo: 'era', ic: txt(er.icone) || '🌎', nome: `Era: ${txt(er.nome)}`, det: n ? `📰 ${n}` : '' }); }
+    return out;
+  }
   // linhas do diário que começam com 📰 ganham cara de manchete
   function marcarManchetes() {
+    let feitos = null;
     document.querySelectorAll('#log .ano p:not(.manchete)').forEach((p) => {
-      if (/^\s*📰/.test(p.textContent)) p.classList.add('manchete');
+      if (!/^\s*📰/.test(p.textContent)) return;
+      p.classList.add('manchete');
+      // fase 4: manchete que cita um feito do jogador ganha o selo 🌍
+      if (feitos === null) feitos = tente(() => feitosHistoria().map((f) => f.manchete).filter((m) => m.length > 8), []);
+      if (feitos.some((m) => p.textContent.includes(m))) p.classList.add('historia');
     });
   }
 
@@ -316,6 +346,17 @@
     aposentadoria: { nome: 'Aposentadoria', icone: '🌅', orn: ['🪴', '☕', '🎣'] },
     premio: { nome: 'Prêmio', icone: '🏆', orn: ['✨', '🎤', '✨'] },
     show: { nome: 'Show', icone: '🎤', orn: ['🎶', '✨', '🎶'] },
+    // fase 4: estas também viram classe da folha (.sheet.crise etc.); o contador
+    // da crise, a manchete da História e a capa são montados em fase4-ui.js
+    crise: { nome: 'Crise', icone: '📉', orn: [], semPalco: true, classe: 'crise' },
+    liberdade: { nome: 'Dia da Liberdade', icone: '🗽', orn: ['🕊️', '☀️', '🏝️'], classe: 'liberdade' },
+    historia: { nome: 'Você na História', icone: '🌍', orn: [], semPalco: true, classe: 'historia' },
+    capa: { nome: 'Capa de revista', icone: '📰', orn: [], semPalco: true, classe: 'capa' },
+    ranking: { nome: 'Capa de revista', icone: '📰', orn: [], semPalco: true, classe: 'capa' },
+    leao: { nome: 'Declaração', icone: '🦁', orn: [], semPalco: true, classe: 'leao' },
+    testamento: { nome: 'Testamento', icone: '📜', orn: ['🕯️', '✒️', '🕯️'], classe: 'testamento' },
+    obra: { nome: 'Inauguração', icone: '🏛️', orn: ['🎀', '✂️', '🎀'] },
+    inauguracao: { nome: 'Inauguração', icone: '🏛️', orn: ['🎀', '✂️', '🎀'] },
   };
   function decorarCena(sh, m) {
     if (sh.dataset.cnOk) return;
@@ -326,6 +367,16 @@
     sh.dataset.cena = tipo;
     const ic = txt(c.icone) || (sh.querySelector('.ev-emoji') || {}).textContent || base.icone;
     const h = sh.querySelector('h2');
+    if (base.classe) sh.classList.add(base.classe);
+    // números da cena (ex.: patrimônio antes e depois da crise) para fase4-ui.js
+    const de = c.de !== undefined ? c.de : c.antes, para = c.para !== undefined ? c.para : c.depois;
+    if (typeof de === 'number' && isFinite(de)) sh.dataset.de = String(de);
+    if (typeof para === 'number' && isFinite(para)) sh.dataset.para = String(para);
+    if (base.semPalco) {
+      if (h) h.insertAdjacentHTML('beforebegin', `<div class="cn-selo">${esc(base.icone)} ${esc(base.nome)}</div>`);
+      if (c.legenda && h) h.insertAdjacentHTML('afterend', `<p class="cn-legenda">${esc(txt(c.legenda))}</p>`);
+      return;
+    }
     const palco = `<div class="cn-selo">🎬 ${esc(base.nome)}</div>
       <div class="cn-palco" aria-hidden="true"><div class="cn-moldura">
         ${base.orn.map((o, i) => `<span class="cn-orn o${i}">${esc(o)}</span>`).join('')}
@@ -341,8 +392,10 @@
   function decorar(sh, m) {
     if (!sh) return;
     tente(() => {
+      // fase 4: a folha do Leão vem como 'carta' com m.leao; vira .sheet.leao (sem lacre)
+      if (m && m.leao && !sh.classList.contains('leao')) sh.classList.add('leao');
       if (sh.classList.contains('cena')) decorarCena(sh, m);
-      if (sh.classList.contains('carta')) decorarCarta(sh);
+      if (sh.classList.contains('carta') && !sh.classList.contains('leao')) decorarCarta(sh);
     }, null);
   }
 
@@ -435,6 +488,54 @@
     }
     return ds.sort((a, b) => b.geracoes - a.geracoes || num(b.nota, -1) - num(a.nota, -1));
   }
+  // ---------- fase 4 · 🌍 Você na História (HISTORIA.feitos desta vida + MUNDO.feitos do mundo)
+  function feitosHistoria() {
+    const out = [], vistos = new Set();
+    const pega = (xs, voce) => {
+      for (const f of lista(xs)) {
+        if (!f || typeof f !== 'object' || f.deus || !(f.manchete || f.titulo)) continue;
+        const k = `${txt(f.ano)}|${txt(f.manchete || f.titulo)}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        out.push({ ano: f.ano, ic: txt(f.ic || f.icone) || '📰', titulo: txt(f.titulo), manchete: txt(f.manchete || f.titulo), nome: txt(f.nome || f.quem), voce });
+      }
+    };
+    if (!(V && V.deus)) pega(back('HISTORIA', 'feitos'), true);
+    pega(back('MUNDO', 'feitos'), false);
+    return out.sort((a, b) => num(b.ano) - num(a.ano));
+  }
+  function secHistoria() {
+    const fs = feitosHistoria();
+    if (!fs.length) return '';
+    return `<h3>🌍 Você na História</h3>
+      <p class="mini ld-dz-expl">Feitos que entraram nas manchetes do mundo e continuam lá nas vidas seguintes.</p>
+      <ol class="hs-jornal">${fs.slice(0, 30).map((f) => `<li class="${f.voce ? 'voce' : ''}"><span class="mu-ano">${esc(txt(f.ano))}</span><span aria-hidden="true">${esc(f.ic)}</span>
+        <div><p>${esc(f.manchete)}</p>${f.nome || (f.titulo && f.titulo !== f.manchete) ? `<small>${esc([f.titulo !== f.manchete ? f.titulo : '', f.nome].filter(Boolean).join(' · '))}</small>` : ''}</div></li>`).join('')}</ol>`;
+  }
+  // ---------- fase 4 · 🏛️ obras (OBRAS.lista e S.obras[cidade]) e fundações
+  function obrasLegado() {
+    const out = [], vistos = new Set();
+    const pega = (o, cidade) => {
+      if (!o || typeof o !== 'object' || o.deus || !o.nome) return;
+      const k = `${txt(o.nome)}|${txt(o.cidade || cidade)}`;
+      if (vistos.has(k)) return;
+      vistos.add(k);
+      out.push({ nome: txt(o.nome), ic: txt(o.ic || o.icone) || '🏛️', cidade: txt(o.cidade || cidade), ano: o.ano, pronta: o.inaugurada !== false && (o.inaugurada || num(o.pct, 100) >= 100), fundacao: o.tipo === 'fundacao' || !!o.fundacao, quem: txt(o.dono || o.quem || o.familia || o.de) });
+    };
+    const so = S && S.obras && typeof S.obras === 'object' ? S.obras : {};
+    for (const [cid, xs] of Object.entries(so)) { if (Array.isArray(xs)) xs.forEach((o) => pega(o, cid)); else pega(xs, cid); }
+    if (!(V && V.deus)) lista(back('OBRAS', 'lista')).forEach((o) => pega(o, ''));
+    const L = S && S.lendas && typeof S.lendas === 'object' ? S.lendas : {};
+    lista(L.fundacoes || (S && S.fundacoes)).forEach((f) => pega(Object.assign({ tipo: 'fundacao', ic: '🏛️', inaugurada: true }, f), ''));
+    return out;
+  }
+  function secObras() {
+    const os = obrasLegado();
+    if (!os.length) return '';
+    return `<h3>🏛️ Obras e fundações</h3><div class="list ld-obras">${os.slice(0, 30).map((o) => `<div class="item"><span class="f4-ic" aria-hidden="true">${esc(o.ic)}</span>
+      <div class="grow"><b>${esc(o.nome)}</b><span class="mini">${esc([o.fundacao ? 'Fundação' : o.pronta ? 'Inaugurada' : '🏗️ Em obra', o.cidade ? `📍 ${o.cidade}` : '', o.quem, txt(o.ano)].filter(Boolean).join(' · '))}</span></div></div>`).join('')}</div>`;
+  }
+
   function telaLendas() {
     const rs = recordes(), vs = vidasS(), ds = dinastias();
     const nVidas = lista(S && S.cemiterio).length;
@@ -467,6 +568,8 @@
       ${estatuas ? `<div class="ld-galeria">${estatuas}</div>` : '<div class="card ld-vazio">Nenhuma vida S ainda. O primeiro pedestal espera por você.</div>'}
       <h3>🏰 Dinastias</h3>
       ${fams ? `<div class="list ld-dinastias">${fams}</div>` : '<div class="card ld-vazio">Nenhuma família passou de geração ainda. Tenha filhos e continue a história.</div>'}
+      ${tente(secHistoria, '')}
+      ${tente(secObras, '')}
       ${vidasDeus}
       <button class="btn" data-ld-voltar>‹ Voltar</button>
     </section>`;
@@ -544,7 +647,7 @@
 
   // usado por destino-ui.js (composição das telas) e pelos testes
   globalThis.__lendasUI = {
-    blocoOrigens, blocoMorte, blocoCarta, blocoVida, blocoPromessas, blocoRedencao, faixaEra, cardDinastia,
+    blocoOrigens, blocoMorte, blocoCarta, blocoVida, itensAgora, blocoPromessas, blocoRedencao, faixaEra, cardDinastia,
     botaoLendas, telaLendas, abrirLendas, voltarLendas, abrirMundo, decorar, recordes, vidasS, dinastias, marcarManchetes,
   };
 })();

@@ -10,6 +10,13 @@
 //  Integra com o mercado embrulhando sorteiaHumor/retornoAtivo no init.
 //  Estado em V.mundo = { sem, manchetes:[], vistos:{}, corte:{} }.
 //  Expõe globalThis.MUNDO = { eraAtual(), manchetes(), eras(), ano(y), vagaExiste(emp) }.
+//  Fase 4 (F5 · Protagonista da História): feitos do jogador entram no mundo.
+//    MUNDO.registrarFeito({ ano, ic, titulo, manchete, quem, tipo }) → manchete agora e ecos nos
+//      anos seguintes; grava em S.mundoFeitos[semente] (menos no Modo Deus), para vidas
+//      futuras na mesma semente lerem como fato histórico (e o herdeiro leva os da família).
+//    MUNDO.feitos() → [{ ano, ic, titulo, manchete, quem, tipo, outraVida }] desta semente.
+//    MUNDO.inicios(y) → o que começa no ano y (crise, boom, epidemia, mega, era, febre, estouro).
+//    MUNDO.sem() → semente do mundo desta vida.
 // =====================================================================
 'use strict';
 (function () {
@@ -176,6 +183,69 @@
     if (a.febre && a.febre.de === y) manchete(y, a.febre.icone, `Nova febre: todo mundo quer ${a.febre.nome}. Até o porteiro tem palpite, e seu tio jura que "dessa vez é diferente".`, 'febre:' + y);
     if (a.estouro) manchete(y, a.estouro.estoura ? '💥' : '😮‍💨', a.estouro.estoura ? `Estourou a bolha: ${a.estouro.nome} despencam do dia para a noite.` : `A febre por ${a.estouro.nome} esfriou devagar, sem estouro.`, 'estouro:' + y);
     if (i === 0) manchete(y, a.era.icone, `Você chegou ao mundo em plena ${a.era.nome}.`, 'nasc:' + y);
+    try { feitosNoAno(y, a); } catch (e) { console.error('mundo.feitos', e); }
+  }
+
+  // =====================================================================
+  //  FEITOS DO JOGADOR NA HISTÓRIA (F5)
+  //  S.mundoFeitos = { [semente]: [{ ano, ic, titulo, manchete, quem, tipo, vid }] }
+  //  vid: qual vida fez (para saber se é desta vida ou de outra na mesma semente).
+  // =====================================================================
+  const MAX_FEITOS = 10, MAX_SEMENTES = 24;
+  function bancoFeitos() {
+    if (!S.mundoFeitos || typeof S.mundoFeitos !== 'object' || Array.isArray(S.mundoFeitos)) S.mundoFeitos = {};
+    return S.mundoFeitos;
+  }
+  const feitosDaSem = (sem) => { const b = S && S.mundoFeitos; const l = b && b[sem]; return Array.isArray(l) ? l : []; };
+  function gravarFeito(sem, f) {
+    const b = bancoFeitos();
+    const l = Array.isArray(b[sem]) ? b[sem] : (b[sem] = []);
+    if (l.some((x) => x.vid === f.vid && x.titulo === f.titulo && x.ano === f.ano)) return;
+    l.push(f);
+    if (l.length > MAX_FEITOS) l.splice(0, l.length - MAX_FEITOS);
+    // poucas sementes guardadas: sai a mais antiga (ordem de inserção)
+    const ks = Object.keys(b);
+    if (ks.length > MAX_SEMENTES) delete b[ks[0]];
+  }
+  const vidaId = () => (V.mundo && V.mundo.vid) || '';
+  // ecos: manchetes que citam o feito nos anos seguintes
+  const ECOS = [
+    (f) => `Um ano depois, ainda se fala nisso: ${f.titulo}.`,
+    (f) => `Nos livros de escola já aparece: ${f.titulo} (${f.ano}).`,
+    (f) => `Documentário reconta ${f.titulo.charAt(0).toLowerCase() + f.titulo.slice(1)}. ${f.quem} não quis dar entrevista.`,
+  ];
+  function feitosNoAno(y, a) {
+    const m = V.mundo;
+    let n = 0;   // no máximo 2 manchetes de História por ano (diário calmo)
+    // ecos desta vida
+    for (const e of m.ecos || []) if (e.ano === y && n < 2) { manchete(y, e.ic, e.texto, 'eco:' + e.ano + ':' + e.k); n++; }
+    if (m.ecos) m.ecos = m.ecos.filter((e) => e.ano > y);
+    const todos = feitosDaSem(m.sem);
+    // virada de era: a era que termina entra para os livros com os feitos dela
+    if (a.era && a.era.desde === y && V.idade > 0) {
+      const l = L().eras, k = l.indexOf(a.era), ant = k > 0 ? l[k - 1] : null;
+      const doPeriodo = ant ? todos.filter((f) => f.ano >= ant.desde && f.ano < y) : [];
+      if (doPeriodo.length && n < 2 && ++n) manchete(y, '🌍', `A ${ant.nome} entra para os livros marcada por: ${doPeriodo.slice(-2).map((f) => f.titulo).join('; ')}.`, 'livros:' + y);
+    }
+    // outras vidas desta semente: o feito "volta" quando o ano chega (o mundo lembra)
+    for (const f of todos) {
+      if (f.vid === vidaId() || f.ano !== y || n >= 2) continue;
+      n++;
+      manchete(y, '📜', `O mundo tem memória: em ${f.ano}, ${f.quem} entrou para a História. ${f.titulo}.`, 'memoria:' + f.ano + ':' + f.titulo);
+    }
+  }
+  function registrarFeito(f) {
+    if (!V || !V.mundo || !f || !f.titulo) return null;
+    const y = f.ano || anoAtual();
+    const x = { ano: y, ic: f.ic || '🌍', titulo: String(f.titulo), manchete: String(f.manchete || f.titulo), quem: f.quem || nomeCompleto(V), tipo: f.tipo || 'feito', vid: vidaId() };
+    manchete(y, x.ic, `${x.manchete}`, 'feito:' + y + ':' + x.titulo);
+    const m = V.mundo;
+    if (!Array.isArray(m.ecos)) m.ecos = [];
+    const k = m.ecos.length;
+    m.ecos.push({ ano: y + 1, ic: '🌍', texto: ECOS[0](x), k }, { ano: y + 6 + (k % 4), ic: '📚', texto: ECOS[1 + (k % 2)](x), k: k + 1 });
+    if (!V.deus) gravarFeito(m.sem, x);   // Modo Deus: fica só nesta vida
+    else { if (!Array.isArray(m.feitosDeus)) m.feitosDeus = []; m.feitosDeus.push(x); }
+    return x;
   }
 
   // =====================================================================
@@ -211,7 +281,7 @@
   // =====================================================================
   //  ESTADO, API E GANCHOS
   // =====================================================================
-  const novo = () => ({ sem: semDaVida(), manchetes: [], vistos: {}, corte: {} });
+  const novo = () => ({ sem: semDaVida(), manchetes: [], vistos: {}, corte: {}, ecos: [], vid: Date.now().toString(36) + '.' + ((S && S.cemiterio && S.cemiterio.length) || 0) });
   function migrar() {
     if (!V) return;
     if (!V.mundo || typeof V.mundo !== 'object') V.mundo = novo();
@@ -220,6 +290,7 @@
     if (!V.mundo.vistos || typeof V.mundo.vistos !== 'object') V.mundo.vistos = {};
     if (!V.mundo.corte || typeof V.mundo.corte !== 'object') V.mundo.corte = {};
     if (typeof V.mundo.sem !== 'number') V.mundo.sem = semDaVida();
+    if (!Array.isArray(V.mundo.ecos)) V.mundo.ecos = [];
   }
 
   globalThis.MUNDO = {
@@ -236,6 +307,32 @@
     epidemia() { if (!V) return null; const e = noAno(anoAtual()).epidemia; return e ? e.nome : null; },
     // a vaga existe neste mundo e neste ano? (para a aba Carreira esconder profissões do futuro)
     vagaExiste(emp) { return !emp || !emp.era || !V || !!ondaChegou(emp.era); },
+    // fase 4 (F5)
+    sem: () => (V && V.mundo ? V.mundo.sem : null),
+    inicios(y) {
+      if (!V) return null;
+      y = y === undefined ? anoAtual() : y;
+      const a = noAno(y), l = L();
+      const k = a.era ? l.eras.indexOf(a.era) : -1;
+      return {
+        crise: a.crise ? { nome: a.crise.nome, de: a.crise.de, ate: a.crise.ate, forca: a.crise.forca, comeca: a.crise.de === y } : null,
+        boom: a.boom ? { nome: a.boom.nome, de: a.boom.de, ate: a.boom.ate, comeca: a.boom.de === y } : null,
+        epidemia: a.epidemia ? { nome: a.epidemia.nome, de: a.epidemia.de, ate: a.epidemia.ate, comeca: a.epidemia.de === y } : null,
+        mega: a.mega ? { nome: a.mega.nome, icone: a.mega.icone, ano: a.mega.ano } : null,
+        era: a.era && a.era.desde === y ? { id: a.era.id, nome: a.era.nome, icone: a.era.icone, onda: a.era.onda || null, anterior: k > 0 ? l.eras[k - 1].nome : null } : null,
+        febre: a.febre ? { nome: a.febre.nome, icone: a.febre.icone, ativo: a.febre.ativo, de: a.febre.de, estouro: a.febre.estouro, estoura: a.febre.estoura } : null,
+        estouro: a.estouro ? { nome: a.estouro.nome, icone: a.estouro.icone, estoura: a.estouro.estoura, ativo: a.estouro.ativo } : null,
+      };
+    },
+    // o próximo megaevento a partir de y (para a preparação começar antes)
+    proximoMega(y) { if (!V) return null; y = y === undefined ? anoAtual() : y; const m = L().megas.find((x) => x.ano >= y); return m ? { nome: m.nome, icone: m.icone, ano: m.ano } : null; },
+    registrarFeito,
+    feitos() {
+      if (!V || !V.mundo) return [];
+      const vid = vidaId();
+      const l = feitosDaSem(V.mundo.sem).concat(V.mundo.feitosDeus || []);
+      return l.map((f) => ({ ano: f.ano, ic: f.ic, titulo: f.titulo, manchete: f.manchete, quem: f.quem, tipo: f.tipo, outraVida: f.vid !== vid }));
+    },
   };
 
   MODULOS.push({
@@ -277,10 +374,28 @@
       CONQUISTAS.push({ id: 'mundo_eras', icone: '🕰️', nome: 'Testemunha da história', desc: 'Viver 4 eras diferentes do mundo', teste: (v) => !!(v.mundo && v.idade > 0 && MUNDO.eras().filter((e) => e.desde <= v.anoNasc + v.idade).length >= 4) });
     },
     migrar,
-    nascer() { V.mundo = novo(); try { noticiasDoAno(anoAtual()); } catch (e) { console.error('mundo', e); } },
-    herdar() {
+    nascer() {
       V.mundo = novo();
-      try { const e = eraDe(anoAtual()); manchete(anoAtual(), e.icone, `O mundo que ${g('o herdeiro', 'a herdeira')} encontra: ${e.nome}. ${e.desc}`, 'herdar'); } catch (e) { console.error('mundo', e); }
+      try {
+        noticiasDoAno(anoAtual());
+        // mesma semente de outra vida: os feitos dela são a História deste mundo
+        const l = feitosDaSem(V.mundo.sem).filter((f) => f.vid !== vidaId());
+        if (l.length) manchete(anoAtual(), '📜', `Nos livros de história deste mundo: ${l.slice(-2).map((f) => `${f.titulo} (${f.quem}, ${f.ano})`).join('; ')}.`, 'historia:nasc');
+      } catch (e) { console.error('mundo', e); }
+    },
+    herdar(velho) {
+      V.mundo = novo();
+      try {
+        const e = eraDe(anoAtual()); manchete(anoAtual(), e.icone, `O mundo que ${g('o herdeiro', 'a herdeira')} encontra: ${e.nome}. ${e.desc}`, 'herdar');
+        // a família leva a História: os feitos da semente antiga passam a valer na nova (no passado)
+        const antiga = velho && velho.mundo ? velho.mundo.sem : null;
+        if (antiga !== null && antiga !== V.mundo.sem) {
+          const y = anoAtual();
+          const l = feitosDaSem(antiga).filter((f) => f.ano <= y);
+          for (const f of l) gravarFeito(V.mundo.sem, f);
+          if (l.length) manchete(y, '📜', `A família carrega a História: ${l.slice(-2).map((f) => `${f.titulo} (${f.ano})`).join('; ')}.`, 'historia:herdar');
+        }
+      } catch (e) { console.error('mundo', e); }
     },
     ano() {
       if (!V || !V.mundo || V.morto) return;

@@ -495,7 +495,7 @@
       if (nomeSujo()) b -= 0.05;
       return b;
     },
-    secao(aba) { return aba === 'bens' ? secaoBens() : ''; },
+    secao(aba) { return aba === 'bens' && (!globalThis.INVESTIR || INVESTIR.sub() === 'resumo') ? secaoBens() : ''; },   // com a aba Finanças, só no Resumo
     ligar() {
       const acoes = {
         pedirCartao: () => acao(pedirCartao), cartao: modalCartao, emprestimo: modalEmprestimo, financiar: modalFinanciar,

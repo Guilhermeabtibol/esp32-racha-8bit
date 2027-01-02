@@ -1,0 +1,141 @@
+/* =====================================================================
+   Outra Vida · aba 💰 Finanças (modulos/investir-ui.js)
+   Só variáveis do tema: funciona em todos os temas, claro e escuro.
+   Prefixo de classe: iv-
+   ===================================================================== */
+
+/* cores das classes de investimento (com reserva para temas sem --c-*) */
+.iv-fin {
+  --iv-c1: var(--c-intel, var(--accent));
+  --iv-c2: var(--primary);
+  --iv-c3: var(--c-beleza, var(--warn));
+  --iv-c4: var(--c-feliz, var(--warn));
+  --iv-c5: var(--ok);
+  --iv-c6: var(--c-saude, var(--bad));
+  --iv-c7: var(--muted);
+}
+.iv-fin .c1 { --iv-cor: var(--iv-c1); } .iv-fin .c2 { --iv-cor: var(--iv-c2); }
+.iv-fin .c3 { --iv-cor: var(--iv-c3); } .iv-fin .c4 { --iv-cor: var(--iv-c4); }
+.iv-fin .c5 { --iv-cor: var(--iv-c5); } .iv-fin .c6 { --iv-cor: var(--iv-c6); }
+.iv-fin .c7 { --iv-cor: var(--iv-c7); }
+
+.iv-ic { font-size: 30px; line-height: 1; }
+.iv-var { font-size: 12px; color: var(--muted); font-weight: 700; }
+.iv-var.up { color: var(--ok); } .iv-var.down { color: var(--bad); }
+
+/* saldo sempre visível nas sub-abas */
+.iv-saldo {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 10px; border: var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--text);
+}
+.iv-saldo b { font-size: 17px; }
+
+/* ---------- topo do Investir ---------- */
+.iv-topo .iv-topo-l { display: flex; justify-content: space-between; gap: 12px; align-items: flex-end; margin-bottom: 4px; }
+.iv-topo .iv-topo-l > div { display: flex; flex-direction: column; }
+.iv-topo .iv-topo-l > div:last-child { text-align: right; }
+.iv-grande { font-size: 24px; line-height: 1.15; }
+.iv-dist {
+  display: flex; gap: 2px; height: 22px; margin: 12px 0 8px; border-radius: 999px; overflow: hidden;
+  background: var(--bar-bg);
+}
+.iv-dist i {
+  display: grid; place-items: center; min-width: 4px; font-style: normal; font-size: 12px; line-height: 1;
+  background: var(--iv-cor);
+}
+.iv-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; }
+.iv-legenda li { display: flex; align-items: center; gap: 5px; }
+.iv-legenda li > i { width: 12px; height: 12px; border-radius: 3px; background: var(--iv-cor); flex: none; }
+.iv-legenda b { color: var(--muted); }
+
+/* ---------- grade de cartões ---------- */
+.iv-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.iv-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 132px;
+  padding: 14px 12px 12px; text-align: left; background: var(--surface); color: var(--text);
+  border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.iv-card::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--iv-cor, var(--line)); }
+.iv-card .iv-ic { font-size: 34px; margin-bottom: 4px; }
+.iv-nome { font-size: 15px; line-height: 1.2; }
+.iv-tem { font-size: 14px; font-weight: 800; }
+.iv-card:active { transform: translate(2px, 2px); box-shadow: none; }
+.iv-risco { margin-top: auto; padding-top: 4px; font-size: 11.5px; color: var(--muted); }
+.iv-risco i { font-style: normal; letter-spacing: 1px; margin-right: 2px; }
+.iv-risco.r1 i { color: var(--ok); } .iv-risco.r2 i { color: var(--accent); }
+.iv-risco.r3 i { color: var(--warn); } .iv-risco.r4 i { color: var(--bad); }
+.iv-mini-selo {
+  font-size: 11px; font-weight: 700; color: var(--text); background: var(--surface-2);
+  border: var(--border); border-radius: 999px; padding: 2px 8px; margin-top: 4px;
+}
+
+/* ---------- detalhe ---------- */
+.iv-voltar { justify-content: flex-start; margin: 0 0 10px; }
+.iv-cab { display: flex; gap: 12px; align-items: flex-start; border-left: 5px solid var(--iv-cor, var(--line)); }
+.iv-cab .iv-ic { font-size: 40px; }
+.iv-cab p { margin: 2px 0 6px; }
+.iv-ativo { align-items: flex-start; }
+.item .grow b.iv-quebra { white-space: normal; }
+.iv-ativo > .btn.small, .iv-ativo > .row { align-self: center; }
+.iv-ativo .btn.small { min-height: var(--tap); }
+.iv-selo {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; padding: 5px 10px;
+  border-radius: var(--radius-sm); border: var(--border); font-size: 12.5px; background: var(--surface-2);
+}
+.iv-selo.n-comprar { background: var(--good-soft); }
+.iv-selo.n-vender { background: var(--bad-soft); }
+.iv-selo strong { font-weight: 800; }
+.iv-selo.n-comprar strong { color: var(--ok); } .iv-selo.n-vender strong { color: var(--bad); }
+.iv-selo span { color: var(--muted); font-weight: 700; }
+.iv-acerto { font-size: 11.5px; }
+.iv-frase { font-style: italic; margin-top: 3px; }
+.iv-analista p { margin: 6px 0 0; }
+
+/* ---------- Resumo: blocos que levam às sub-abas ---------- */
+.iv-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.iv-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 96px; padding: 12px;
+  text-align: left; background: var(--surface); color: var(--text); border: var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.iv-tile .iv-ic { font-size: 24px; margin-bottom: 4px; }
+.iv-tile b { font-size: 17px; }
+.iv-tile:disabled { opacity: 1; cursor: default; }
+.iv-tile:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+
+/* ---------- Comprar e Imóveis: lojas como cartões que expandem ---------- */
+.iv-lojas { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+.iv-lojas > details.secao {
+  background: var(--surface); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+  padding: 4px 12px; margin: 0;
+}
+.iv-lojas > details.secao > summary { min-height: 64px; display: flex; align-items: center; gap: 10px; }
+.iv-lojas > details.secao > summary h3 { font-size: 17px; margin: 0; }
+.iv-lojas > details.secao[open] > summary { border-bottom: 1px dashed var(--line); margin-bottom: 10px; }
+.iv-lojas > details.secao > .list { padding-bottom: 12px; }
+.iv-lojas > details.secao > .list .item { box-shadow: none; background: var(--surface-2); }
+
+/* cartões vazios e do menor de idade */
+.iv-menor, .iv-vazio { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px; }
+.iv-menor .iv-ic, .iv-vazio .iv-ic { font-size: 44px; }
+.iv-menor p, .iv-vazio p { margin: 0; max-width: 32ch; }
+
+/* ---------- ajustes por tema ---------- */
+[data-theme="pixel"] .iv-dist, [data-theme="pixel"] .iv-legenda li > i, [data-theme="pixel"] .iv-mini-selo { border-radius: 0; }
+[data-theme="pixel"] .iv-card, [data-theme="pixel"] .iv-tile { box-shadow: var(--shadow); }
+/* minimalista: tudo em tons do texto; as fatias se distinguem pela opacidade, pelo ícone e pela legenda */
+[data-theme="minimal"] .iv-fin {
+  --iv-c1: color-mix(in srgb, var(--text) 95%, transparent); --iv-c2: color-mix(in srgb, var(--text) 75%, transparent);
+  --iv-c3: color-mix(in srgb, var(--text) 58%, transparent); --iv-c4: color-mix(in srgb, var(--text) 42%, transparent);
+  --iv-c5: color-mix(in srgb, var(--text) 30%, transparent); --iv-c6: color-mix(in srgb, var(--text) 20%, transparent);
+  --iv-c7: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+@media (min-width: 560px) {
+  .iv-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .iv-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iv-card:active, .iv-tile:active:not(:disabled) { transform: none; }
+}

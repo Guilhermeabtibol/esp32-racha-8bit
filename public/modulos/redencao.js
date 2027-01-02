@@ -152,7 +152,7 @@
         return { titulo: '🧾 Feirão de renegociação', capitulo: 'Volta por cima', classe: 'capitulo redencao',
           texto: 'Um ginásio inteiro de gente endividada, senha na mão, esperando a vez. No telão: "Quite com até 60% de desconto".',
           opcoes: [
-            { t: 'Pegar a senha e encarar a fila', f: () => { if (V.fin && Array.isArray(V.fin.divs)) V.fin.divs.forEach((d) => (d.saldo = Math.round(d.saldo * 0.55))); if (V.dinheiro < 0) V.dinheiro = Math.round(V.dinheiro * 0.55); mod({ feliz: 4 }); return 'Seis horas de fila e um acordo assinado. A dívida ficou com cara de coisa que se paga.'; } },
+            { t: 'Pegar a senha e encarar a fila', f: () => { if (V.fin && Array.isArray(V.fin.divs)) V.fin.divs.forEach((d) => (d.saldo = Math.round(d.saldo * 0.55))); if (V.dinheiro < 0) din(-Math.round(V.dinheiro * 0.45)); mod({ feliz: 4 }); return 'Seis horas de fila e um acordo assinado. A dívida ficou com cara de coisa que se paga.'; } },
             { t: 'Ir embora antes de chamarem seu número', f: () => (mod({ feliz: -2 }), 'Você foi embora. O número 418 foi chamado três vezes.') },
           ] };
       } });

@@ -12,6 +12,9 @@
 //  cima, era) e na morte (dinastia, carta); repassa .sheet.cena/.carta.
 //  Ganchos usados: topoVida, topoNova, telas.morte, secao('pessoas'),
 //  ligar, init (embrulha proximoModal para ler m.lados / m.revista).
+//  Fase 4: painel "Agora" recolhível no topo da aba Vida (Q1, estado em
+//  S.settings.agoraAberto), curva da vida (BALANCO.curva/marcosCurva) e
+//  leitura do testamento (TESTAMENTO.leitura) na tela de morte.
 // =====================================================================
 'use strict';
 (function () {
@@ -46,20 +49,16 @@
   }
 
   // ---------- E2 · card do sonho (topo da aba Vida)
-  function topoVida() {
-    if (!V) return '';
-    const s = sonhoNormal();
-    const linhaMeta = metaHtml(chama(D, 'metaDecada', null));
-    const selo = seloDiaria();
+  function cardSonho(s) {
     if (!s) {
       const txt = V.idade < 12 ? 'Ainda é cedo para sonhar. A vida vai te mostrar o caminho.' : 'Você ainda não sabe o que quer da vida…';
-      return `${selo}<div class="dv-sonho vazio" role="note"><span class="dv-ic" aria-hidden="true">🌫️</span><span class="dv-txt">${txt}</span></div>${linhaMeta}${LU('blocoVida')}`;
+      return `<div class="dv-sonho vazio" role="note"><span class="dv-ic" aria-hidden="true">🌫️</span><span class="dv-txt">${txt}</span></div>`;
     }
     const prox = s.marcos.find((m) => !m.feito);
     const feito = !prox && s.marcos.length;
     const acao = prox ? (prox.acao || prox.dica || prox.nome || '') : '';
     const onde = prox && prox.onde ? ` — ${prox.onde}` : '';
-    return `${selo}<button class="dv-sonho${feito ? ' cumprido' : ''}" data-dv="sonho" aria-label="Seu sonho: ${esc(s.nome)}, ${s.pct}%. Toque para ver os marcos.">
+    return `<button class="dv-sonho${feito ? ' cumprido' : ''}" data-dv="sonho" aria-label="Seu sonho: ${esc(s.nome)}, ${s.pct}%. Toque para ver os marcos.">
       <span class="dv-ic" aria-hidden="true">${esc(s.icone)}</span>
       <span class="dv-corpo">
         <span class="dv-topo"><b>${esc(s.nome)}</b><span class="dv-pct">${s.pct}%</span></span>
@@ -67,7 +66,84 @@
         <span class="dv-prox">${feito ? '🏆 Sonho realizado!' : `<em>Próximo:</em> ${esc(acao)}${esc(onde)}`}</span>
       </span>
       <span class="chev" aria-hidden="true">›</span>
-    </button>${linhaMeta}${LU('blocoVida')}`;
+    </button>`;
+  }
+
+  // ---------- Q1 · painel "Agora" (recolhível) no topo da aba Vida
+  // Recolhido: 1 linha por objetivo (máx. 3 + "+N"), sonho sempre primeiro.
+  // Aberto: os cartões completos (sonho, meta, promessas, volta por cima, era).
+  // Estado em S.settings.agoraAberto (padrão: recolhido).
+  const MAX_LINHAS = 3;
+  const agoraAberto = () => !!(S && S.settings && S.settings.agoraAberto);
+  // 🗽 Liberdade financeira (BALANCO.liberdade, fase 4): só depois dos 18 e com número calculado
+  function liberdade() {
+    if (!V || V.idade < 18 || !globalThis.BALANCO || typeof BALANCO.liberdade !== 'function') return null;
+    const l = tente(() => BALANCO.liberdade(), null);
+    return l && typeof l === 'object' && num(l.numero) > 0 ? l : null;
+  }
+  function linhaLiberdade(l) {
+    if (!l) return '';
+    const p = l.livre ? 100 : pct(l.pct);
+    const fc = (x) => (typeof fmtCurto === 'function' ? fmtCurto(x) : String(Math.round(x)));
+    return `<div class="dv-meta ag-lib${l.livre ? ' ok' : ''}" role="group" aria-label="Liberdade financeira: ${p}%">
+      <span class="dv-meta-ic" aria-hidden="true">🗽</span>
+      <span class="dv-meta-c"><span class="dv-meta-t"><b>Liberdade financeira</b><em>${l.livre ? (typeof l.diaLivre === 'number' ? `✓ livre desde os ${l.diaLivre}` : '✓ livre') : `${esc(fc(num(l.investido)))} de ${esc(fc(num(l.numero)))}`}</em></span>
+        <span class="dv-barra" aria-hidden="true"><i style="width:${p}%"></i></span></span>
+      <b class="dv-meta-p">${p}%</b></div>`;
+  }
+  function itensAgora(s, meta, lib) {
+    const it = [];
+    if (s) it.push({ tipo: 'sonho', ic: s.icone, nome: s.nome, pct: s.pct, det: !s.marcos.find((m) => !m.feito) && s.marcos.length ? '🏆' : '' });
+    else it.push({ tipo: 'sonho vazio', ic: '🌫️', nome: V.idade < 12 ? 'Cedo para sonhar' : 'Ainda sem um sonho' });
+    if (meta && typeof meta === 'object' && meta.nome) {
+      const temPct = typeof meta.pct === 'number' && isFinite(meta.pct);
+      const ok = meta.cumprida || meta.feita || (temPct && pct(meta.pct) >= 100);
+      it.push({ tipo: 'meta', ic: meta.icone || '🎯', nome: meta.nome, pct: temPct ? pct(meta.pct) : null, det: ok ? '✓' : '' });
+    }
+    const outros = lista(LU('itensAgora')).filter((x) => x && x.nome);
+    // ordem: sonho, meta, volta por cima, promessas, Liberdade, era
+    const red = outros.filter((x) => x.tipo === 'redencao'), resto = outros.filter((x) => x.tipo !== 'redencao');
+    it.push(...red, ...resto.filter((x) => x.tipo !== 'era'));
+    // a Liberdade só entra na lista curta quando já começou (0% é ruído)
+    if (lib && (lib.livre || pct(lib.pct) > 0)) it.push({ tipo: 'liberdade', ic: '🗽', nome: 'Liberdade financeira', pct: lib.livre ? 100 : pct(lib.pct), det: lib.livre ? '✓' : '' });
+    it.push(...resto.filter((x) => x.tipo === 'era'));
+    return it;
+  }
+  function linhaAgora(x) {
+    const temPct = typeof x.pct === 'number';
+    return `<span class="ag-l ${esc(x.tipo || '')}"><span class="ag-ic" aria-hidden="true">${esc(x.ic || '•')}</span>
+      <span class="ag-n">${esc(x.nome)}</span>
+      ${temPct ? `<span class="ag-mb" aria-hidden="true"><i style="width:${x.pct}%"></i></span><b class="ag-p">${x.pct}%</b>` : ''}
+      ${x.det ? `<em class="ag-d">${esc(x.det)}</em>` : ''}</span>`;
+  }
+  function topoVida() {
+    if (!V) return '';
+    const s = sonhoNormal();
+    const meta = chama(D, 'metaDecada', null);
+    const lib = liberdade();
+    const selo = seloDiaria();
+    const itens = itensAgora(s, meta, lib);
+    if (agoraAberto()) {
+      return `<div class="ag-painel aberto">
+        <button class="ag-cab" data-ag aria-expanded="true" aria-label="Recolher o painel Agora">
+          <b>Agora</b><span class="mini">${itens.length} ${itens.length === 1 ? 'coisa em jogo' : 'coisas em jogo'}</span><span class="ag-rec">Recolher <i aria-hidden="true">⌃</i></span></button>
+        <div class="ag-corpo">${selo}${cardSonho(s)}${metaHtml(meta)}${linhaLiberdade(lib)}${LU('blocoVida')}</div>
+      </div>`;
+    }
+    const vis = itens.slice(0, MAX_LINHAS), resto = itens.length - vis.length;
+    const rot = itens.map((x) => `${x.nome}${typeof x.pct === 'number' ? ` ${x.pct}%` : ''}`).join('; ');
+    return `<button class="ag-painel" data-ag aria-expanded="false" aria-label="Agora: ${esc(rot)}. Toque para ver tudo.">
+      <span class="ag-linhas">${vis.map(linhaAgora).join('')}</span>
+      <span class="ag-lado" aria-hidden="true">${V.diaria ? '<span class="ag-vd" title="Vida do Dia">🌅</span>' : ''}${resto > 0 ? `<span class="ag-mais">+${resto}</span>` : ''}<span class="ag-chev">⌄</span></span>
+    </button>`;
+  }
+  function alternarAgora() {
+    if (!S.settings) S.settings = {};
+    S.settings.agoraAberto = !agoraAberto();
+    if (typeof save === 'function') tente(() => save(), null);
+    render();
+    const b = document.querySelector('[data-ag]');
+    if (b) tente(() => b.focus({ preventScroll: true }), null);
   }
 
   // ---------- E6 · meta da década (linha com barra, logo abaixo do sonho)
@@ -262,10 +338,14 @@
       ${r.eixos ? `<h3 class="dv-in" ${prox()}>⚖️ O que pesou</h3><div class="card dv-eixos dv-in" style="--d:${d.toFixed(2)}s">${r.eixos.map((x, i) => `<div class="dv-eixo">
           <span>${x.icone} ${x.nome}<em>${x.peso}</em></span><span class="dv-barra"><i style="width:${x.v}%;--d:${(d + 0.15 * (i + 1)).toFixed(2)}s"></i></span><b>${x.v}</b></div>`).join('')}</div>` : ''}
 
+      ${(() => { const cv = tente(curvaHtml, ''); return cv ? `<h3 class="dv-in" ${prox(0.4)}>📈 A curva da vida</h3><div class="dv-in" ${prox(0.1)}>${cv}</div>` : ''; })()}
+
       ${top.length ? `<h3 class="dv-in" ${prox(0.5)}>🌟 Os maiores momentos</h3><ol class="dv-momentos">${top.map((m) => `<li class="dv-in" ${prox(0.15)}>
           <span class="dv-m-ic" aria-hidden="true">${esc(m.icone || '⭐')}</span>
           <div><span class="mini">${typeof m.idade === 'number' ? `Aos ${anosTxt(m.idade)}` : ''}${m.ano ? ` · ${m.ano}` : ''}</span><p>${esc(m.texto || '')}</p></div>
           ${num(m.peso) >= 4 ? '<span class="dv-peso" aria-label="momento enorme">★</span>' : ''}</li>`).join('')}</ol>` : ''}
+
+      ${tente(() => leituraHtml(prox), '')}
 
       ${r.caminhos.length ? `<h3 class="dv-in" ${prox(0.3)}>🛤️ Caminhos não trilhados</h3><div class="card dv-caminhos dv-in" style="--d:${d.toFixed(2)}s">${r.caminhos.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
 
@@ -279,6 +359,95 @@
         ${LU('botaoLendas')}
       </div>
     </section>`;
+  }
+
+  // ---------- fase 4 · R9 curva da vida (patrimônio e felicidade, dois gráficos, um eixo cada)
+  const fcB = (v) => {
+    v = num(v);
+    const a = Math.abs(v), s = v < 0 ? '-' : '';
+    if (a >= 1e9) return `${s}R$ ${(a / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi`;
+    return typeof fmtCurto === 'function' ? fmtCurto(v) : String(Math.round(v));
+  };
+  function eixoCurto(v) {
+    const a = Math.abs(v), s = v < 0 ? '-' : '', f = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    if (a >= 1e9) return `${s}${f(a / 1e9)} bi`;
+    if (a >= 1e6) return `${s}${f(a / 1e6)} mi`;
+    if (a >= 1e3) return `${s}${Math.round(a / 1e3)} mil`;
+    return `${s}${Math.round(a)}`;
+  }
+  function bonitoC(v) {
+    if (!(v > 0)) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  }
+  function curvaDados() {
+    if (!globalThis.BALANCO || typeof BALANCO.curva !== 'function') return null;
+    const c = lista(tente(() => BALANCO.curva(), [])).filter((x) => x && typeof x.i === 'number').sort((a, b) => a.i - b.i);
+    if (c.length < 3) return null;
+    const ms = lista(tente(() => (typeof BALANCO.marcosCurva === 'function' ? BALANCO.marcosCurva() : []), [])).filter((m) => m && typeof m.i === 'number');
+    return { c, ms };
+  }
+  function curvaHtml() {
+    const d = curvaDados();
+    if (!d) return '';
+    const { c } = d;
+    const W = 340, ESQ = 40, DIR = 8, i0 = c[0].i, i1 = Math.max(c[c.length - 1].i, i0 + 1);
+    const x = (i) => ESQ + ((i - i0) / (i1 - i0)) * (W - ESQ - DIR);
+    // marcos: no máximo 7, os rótulos que encostam descem uma linha
+    const ms = d.ms.filter((m) => m.i >= i0 && m.i <= i1).slice(0, 7);
+    let ultX = [-99, -99];
+    const linhaM = ms.map((m) => { const mx = x(m.i); const r = mx - ultX[0] >= 16 ? 0 : mx - ultX[1] >= 16 ? 1 : 0; ultX[r] = mx; return r; });
+    const TOPO_P = ms.length ? (linhaM.some((r) => r) ? 34 : 20) : 8;
+    const marcas = (topo, base, comRotulo) => ms.map((m, k) => {
+      const mx = x(m.i).toFixed(1);
+      let g = `<line class="cv-marco" x1="${mx}" x2="${mx}" y1="${comRotulo ? topo - 4 : topo}" y2="${base}"/>`;
+      if (comRotulo) g += `<text class="cv-marco-t" x="${mx}" y="${topo - 8 - linhaM[k] * 14}" text-anchor="middle">${esc(m.ic || '•')}<title>${esc(`${m.t || ''} · ${m.i} anos`)}</title></text>`;
+      return g;
+    }).join('');
+    // 1) patrimônio
+    const Hp = 120, BASEp = 6;
+    const ps = c.map((p) => num(p.p));
+    let lo = Math.min(0, ...ps), hi = Math.max(...ps, 1);
+    const passo = bonitoC((hi - lo) / 2);
+    if (lo < 0 && -lo < passo * 0.15) lo = 0;   // dívida miúda de criança não vale uma faixa
+    lo = Math.floor(lo / passo) * passo; hi = Math.ceil(hi / passo) * passo;
+    const yp = (v) => TOPO_P + (1 - (v - lo) / (hi - lo || 1)) * (Hp - TOPO_P - BASEp);
+    let gp = '';
+    for (let v = lo; v <= hi + passo / 2; v += passo) gp += `<line class="${Math.abs(v) < passo / 2 ? 'bl-zero' : 'bl-grid'}" x1="${ESQ}" x2="${W - DIR}" y1="${yp(v).toFixed(1)}" y2="${yp(v).toFixed(1)}"/><text class="bl-ax" x="${ESQ - 4}" y="${(yp(v) + 3).toFixed(1)}" text-anchor="end">${eixoCurto(v)}</text>`;
+    gp += marcas(TOPO_P, Hp - BASEp, true);
+    const ptsP = c.map((p) => `${x(p.i).toFixed(1)},${yp(num(p.p)).toFixed(1)}`).join(' ');
+    gp += `<polyline class="cv-linha" points="${ptsP}"/>`;
+    const maxI = ps.indexOf(Math.max(...ps));
+    gp += `<circle class="cv-ponto" cx="${x(c[maxI].i).toFixed(1)}" cy="${yp(ps[maxI]).toFixed(1)}" r="3.5"><title>Pico: ${esc(fcB(ps[maxI]))} aos ${c[maxI].i}</title></circle>`;
+    // 2) felicidade (0 a 100)
+    const Hf = 96, TOPO_F = 6, BASE_F = 20;
+    const yf = (v) => TOPO_F + (1 - Math.max(0, Math.min(100, v)) / 100) * (Hf - TOPO_F - BASE_F);
+    let gf = '';
+    for (const v of [0, 50, 100]) gf += `<line class="bl-grid" x1="${ESQ}" x2="${W - DIR}" y1="${yf(v)}" y2="${yf(v)}"/><text class="bl-ax" x="${ESQ - 4}" y="${yf(v) + 3}" text-anchor="end">${v}</text>`;
+    gf += marcas(TOPO_F, Hf - BASE_F, false);
+    gf += `<polyline class="cv-linha f" points="${c.map((p) => `${x(p.i).toFixed(1)},${yf(num(p.f)).toFixed(1)}`).join(' ')}"/>`;
+    const meio = Math.round((i0 + i1) / 2);
+    gf += [i0, meio, i1].map((i) => `<text class="bl-ax" x="${x(i).toFixed(1)}" y="${Hf - 6}" text-anchor="middle">${i}${i === i1 ? ' anos' : ''}</text>`).join('');
+    const fs = c.map((p) => num(p.f)), fMed = Math.round(fs.reduce((a, b) => a + b, 0) / fs.length);
+    return `<div class="card cv-card">
+      <figure class="cv-graf"><figcaption><b>💰 Patrimônio</b><span class="mini">pico ${esc(fcB(ps[maxI]))} aos ${c[maxI].i}</span></figcaption>
+        <svg viewBox="0 0 ${W} ${Hp}" role="img" aria-label="Patrimônio ao longo da vida: de ${esc(fcB(ps[0]))} a ${esc(fcB(ps[ps.length - 1]))}, pico de ${esc(fcB(ps[maxI]))} aos ${c[maxI].i} anos">${gp}</svg></figure>
+      <figure class="cv-graf"><figcaption><b>😊 Felicidade</b><span class="mini">média ${fMed} de 100</span></figcaption>
+        <svg viewBox="0 0 ${W} ${Hf}" role="img" aria-label="Felicidade ao longo da vida, média ${fMed} de 100">${gf}</svg></figure>
+      ${ms.length ? `<ul class="cv-marcos">${ms.map((m) => `<li>${esc(m.ic || '•')} <b>${m.i}</b> ${esc(m.t || '')}</li>`).join('')}</ul>` : ''}
+    </div>`;
+  }
+
+  // ---------- fase 4 · F4 leitura do testamento (TESTAMENTO.leitura)
+  function leituraHtml(prox) {
+    if (!globalThis.TESTAMENTO || typeof TESTAMENTO.leitura !== 'function') return '';
+    const ls = lista(tente(() => TESTAMENTO.leitura(), null)).filter((l) => l && l.nome);
+    if (!ls.length) return '';
+    return `<h3 class="dv-in" ${prox(0.4)}>📜 A leitura do testamento</h3>
+      <div class="tm-leitura dv-in" ${prox(0.1)}><p class="tm-l-intro">O tabelião abre o envelope lacrado e lê em voz alta.</p>
+      ${ls.map((l) => `<div class="tm-l dv-in" ${prox(0.35)}><span class="tm-l-re" aria-hidden="true">${esc(l.reacao || '🙂')}</span>
+        <b>${esc(l.nome)}</b><span class="tm-l-v">${typeof l.valor === 'number' ? (l.valor > 0 ? esc(fcB(l.valor)) : 'nada') : ''}</span>
+        ${l.texto ? `<p>“${esc(l.texto)}”</p>` : ''}</div>`).join('')}</div>`;
   }
 
   // ---------- E3 · cartão para compartilhar (canvas, tudo no aparelho)
@@ -628,6 +797,7 @@
     secao(aba) { return aba === 'pessoas' && V ? secaoPessoas() : ''; },
     ligar() {
       $$('[data-dv="sonho"]').forEach((b) => (b.onclick = () => { if (!modalAberto) abrirSonho(); }));
+      $$('[data-ag]').forEach((b) => (b.onclick = () => { if (!modalAberto) alternarAgora(); }));
       $$('[data-dv="compartilhar"]').forEach((b) => (b.onclick = () => compartilhar()));
       $$('[data-dv-p]').forEach((b) => (b.onclick = () => { if (!modalAberto) abrirPessoa(+b.dataset.dvP); }));
       if (V && tab === 'pessoas') seloArcos();
@@ -643,5 +813,5 @@
   });
 
   // usado pelos testes automatizados
-  globalThis.__destinoUI = { topoVida, topoNova, telaMorte, secaoPessoas, desenharCartao, retro, abrirSonho, metaHtml, cartaoDiaria, revistaHtml, decorar, dataCurta };
+  globalThis.__destinoUI = { curvaHtml, topoVida, topoNova, telaMorte, secaoPessoas, desenharCartao, retro, abrirSonho, metaHtml, cartaoDiaria, revistaHtml, decorar, dataCurta };
 })();
