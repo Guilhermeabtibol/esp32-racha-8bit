@@ -1,6 +1,6 @@
 // Service worker: deixa o jogo funcionando offline.
 // Ao mudar arquivos do app, aumente a VERSION para forçar atualização.
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE = `outra-vida-${VERSION}`;
 const SHELL = [
   './', 'index.html', 'styles.css', 'data.js', 'app.js', 'manifest.webmanifest',
@@ -9,7 +9,7 @@ const SHELL = [
   'modulos/destino.js', 'modulos/arcos.js', 'modulos/encruzilhadas.js', 'modulos/palco.js', 'modulos/vidadodia.js',
   'modulos/dinastia.js', 'modulos/origens.js', 'modulos/promessas.js', 'modulos/redencao.js', 'modulos/mundo.js', 'modulos/cenas.js',
   'modulos/deus.js', 'modulos/deus-ui.js',
-  'modulos/palco-ui.js', 'modulos/lendas-ui.js', 'modulos/destino-ui.js', 'modulos/tempo.js',
+  'modulos/palco-ui.js', 'modulos/lendas-ui.js', 'modulos/destino-ui.js', 'modulos/tempo.js', 'modulos/balanco.js', 'modulos/balanco-ui.js',
 ];
 
 self.addEventListener('install', (e) => {

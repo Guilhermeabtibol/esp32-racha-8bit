@@ -351,15 +351,19 @@ function anoPensao() {
 
 function anoContas() {
   if (V.idade < 18) return;
-  let custo = V.moraComPais ? 3000 : 14000;
-  if (!V.moraComPais && !imoveis().some((b) => b.moro)) custo += 18000;
-  veiculos().forEach((b) => { custo += Math.round(valorBem(b) * 0.04); b.anos++; });
-  imoveis().forEach((b) => { custo += Math.round(b.valor * 0.008); b.valor = Math.round(b.valor * (1 + R(1, 6) / 100)); });
-  if (V.edu.facul) custo += V.edu.facul.custo;
-  custo += vivos('filho').filter((f) => f.idade < 18).length * 9000;
-  custo += Math.round(Math.min(Math.max(0, patrimonio() - 500000) * 0.006, Math.max(0, V.dinheiro) * 0.5));   // padrão de vida sobe com a riqueza (sem endividar)
-  custo = Math.round(custo * multHook('multCusto')); din(-custo);
+  // cada parte fica separada para o balanço do ano (modulos/balanco.js) mostrar para onde foi o dinheiro
+  const pt = { moradia: V.moraComPais ? 3000 : 14000, aluguel: 0, veiculos: 0, imoveis: 0, facul: 0, filhos: 0, padrao: 0 };
+  if (!V.moraComPais && !imoveis().some((b) => b.moro)) pt.aluguel = 18000;
+  veiculos().forEach((b) => { pt.veiculos += Math.round(valorBem(b) * 0.04); b.anos++; });
+  imoveis().forEach((b) => { pt.imoveis += Math.round(b.valor * 0.008); b.valor = Math.round(b.valor * (1 + R(1, 6) / 100)); });
+  if (V.edu.facul) pt.facul = V.edu.facul.custo;
+  pt.filhos = vivos('filho').filter((f) => f.idade < 18).length * 9000;
+  pt.padrao = Math.round(Math.min(Math.max(0, patrimonio() - 500000) * 0.006, Math.max(0, V.dinheiro) * 0.5));   // padrão de vida sobe com a riqueza (sem endividar)
+  let custo = Object.values(pt).reduce((a, b) => a + b, 0);
+  const mult = multHook('multCusto');
+  custo = Math.round(custo * mult); din(-custo);
   V.marcos.custoAno = custo;
+  globalThis.CONTAS_PARTES = Object.fromEntries(Object.entries(pt).map(([k, v]) => [k, Math.round(v * mult)]));
   add(`💸 Contas do ano: -${fmt(custo)}`, 'money');
   if (V.dinheiro < 0) { mod({ feliz: -7 }); add('Você está no vermelho. As dívidas estão tirando seu sono.', 'bad'); }
   if (V.moraComPais && V.idade >= 26) mod({ feliz: -2 });
@@ -1685,6 +1689,7 @@ function telaBens() {
     <div class="saldo"><span class="mini">Saldo</span><b class="${V.dinheiro < 0 ? 'neg' : ''}">${fmt(V.dinheiro)}</b></div>
     <div class="resumo-grid"><div><span class="mini">Patrimônio</span><b>${fmtCurto(patrimonio())}</b></div>
       <div><span class="mini">Bens</span><b>${V.bens.length}</b></div></div></div>`;
+  if (globalThis.BALANCO) h += BALANCO.cartao();   // balanço financeiro do ano
   h += '<h3>🏠 Moradia</h3><div class="card moradia">';
   if (imoveis().some((b) => b.moro)) h += `<p>Você mora no seu imóvel: ${esc(imoveis().find((b) => b.moro).nome)}.</p>`;
   else if (V.moraComPais) h += `<p>Você mora com ${pais().length ? 'seus pais' : 'a família'}.</p>${maior ? '<button class="btn" data-a="sair">🧳 Sair de casa (aluguel R$ 18 mil/ano)</button>' : ''}`;

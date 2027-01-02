@@ -346,7 +346,7 @@
             lados: [
               { id: 'doar', titulo: `Doar ${fmtCurto(x)} em vida`,
                 futuro: [`${cap(destino)} recebe agora, quando mais faz diferença`, 'Ver a alegria de perto', 'Menos reserva para imprevistos da velhice', 'Ninguém briga por herança depois'],
-                f: () => { const v = Math.min(x, Math.max(0, V.dinheiro + totalInvest())); if (V.dinheiro < v) { const falta = v - V.dinheiro; for (const k in V.carteira) { const t = Math.min(V.carteira[k], falta); V.carteira[k] -= t; V.dinheiro += t; } }
+                f: () => { const v = Math.min(x, Math.max(0, V.dinheiro + totalInvest())); if (V.dinheiro < v) { const falta = v - V.dinheiro; for (const k in V.carteira) { const t = Math.min(V.carteira[k], falta); V.carteira[k] -= t; if (globalThis.BALANCO) BALANCO.com('invest', () => din(t)); else din(t); } }
                   din(-Math.min(v, Math.max(0, V.dinheiro))); if (fs.length) fs.forEach((p) => (p.rel = clamp(p.rel + 15))); else karma(15); mod({ feliz: 8 });
                   return fs.length ? `Você fez um almoço e entregou um envelope para cada um. Teve choro, abraço e alguém derrubou o pudim.` : `A placa com o seu nome foi pendurada na entrada. Você fingiu que não ligava e tirou umas trinta fotos.`; },
                 resumo: `Doou ${fmtCurto(x)} em vida para ${destino}.`,

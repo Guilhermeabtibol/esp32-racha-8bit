@@ -433,6 +433,11 @@
         ] }) },
   );
 
+  // balanço do ano: empréstimos, saques, quitações e faturas entram como "crédito"; financiar entra como compra de bem
+  const tag = (c, f) => function (...a) { return globalThis.BALANCO ? BALANCO.com(c, () => f.apply(this, a)) : f.apply(this, a); };
+  emprestimo = tag('credito', emprestimo); saqueCartao = tag('credito', saqueCartao); quitar = tag('credito', quitar);
+  pagarFatura = tag('credito', pagarFatura); comprasCartao = tag('avulso', comprasCartao); financiar = tag('bens', financiar);
+
   MODULOS.push({
     id: 'financas',
     init() {
